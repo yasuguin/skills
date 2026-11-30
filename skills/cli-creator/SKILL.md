@@ -184,7 +184,7 @@ repo に `AGENTS.md` や tool list がある場合は、同じ変更で更新す
 
 - core logic と renderer が分かれている (data と presentation の分離)
 - `--help` と `-h` に examples があり、command が機能別に group 化されている
-- `--json` / `--plain` / `--no-banner` など machine mode がある
+- `--json` / `--plain`(または `--no-tui`)など machine mode がある
 - 非 TTY / CI / `<APP>_NO_TUI` / `--no-input` で非対話 mode になり、`NO_COLOR` / `TERM=dumb` で色が止まる
 - stdout と stderr の責務が分かれている
 - default output が短く重要順。truncate したら絞り方を示す。secrets が mask されている

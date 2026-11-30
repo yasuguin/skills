@@ -8,6 +8,8 @@ description: "写真・図解・イラスト・アイコン・アイキャッチ
 AI で画像を作り、決めた場所に置く。生成手段の選び方と、どちらの手段でも同じに守るスタイル・保存先をここに置き、
 手段ごとの手順は下の節と `references/codex-backend.md` に分ける。
 
+つまずきやすい点は [references/gotchas.md](references/gotchas.md) にある。生成を始める前に一度読む。
+
 ## 生成手段の選び方
 
 ユーザーが手段を指定したらそれに従う。指定が無ければ次の既定で選び、片方が使えないときはもう片方に切り替える。
@@ -79,10 +81,3 @@ uv run "$SKILL/scripts/generate.py" "<prompt>" -a 4:3 -s 1K -o <name> -d <出力
 
 `references/codex-backend.md` の手順（worker の起動・タスクファイル・レビュー・commit・push）に従う。
 主 session は GPT Image の API を直接叩かない。
-
-## Gotchas
-
-- 長文・小さい文字の日本語はどちらの手段でも崩れやすい。ラベルを短くするか、文字は描かせずに後から載せる。
-  文章で説明したい内容は HTML の図解に切り替える。
-- 実在のブランドのロゴ（靴・ペットボトル・車）が勝手に入ることがある。見つけたら 2 回目で消す。
-- PNG は Git LFS を使わずそのまま commit する（1〜2 MB 程度は許容）。

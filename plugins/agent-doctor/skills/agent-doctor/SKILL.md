@@ -9,6 +9,8 @@ disable-model-invocation: true
 AI エージェントの開発環境を診断する。症状ではなく、それを生んでいるルールの場所
 （`ファイル:行`）まで辿って直す。ルールを直さないと同じ問題が再発するため。
 
+つまずきやすい点は [references/gotchas.md](references/gotchas.md) にある。診断を始める前に一度読む。
+
 ## ルールの直し方の方針
 
 すべての面に共通する。Claude Code の settings.json・hook・agent 定義と、Codex の rules・hook・profile、
@@ -49,18 +51,6 @@ lint・test の機械的なルールを優先し、プロンプトでのルー�
    prose のルールを直すなら上の方針に従い、置き場所は `references/rule-placement.md` で決める。
    方針の判断（守りの強さ、委譲の範囲、質問の粒度）はユーザーに聞いてから直す。
 5. 直したら、面の手順の集計・実測を回し直して効果を数字で示す。
-
-## 落とし穴
-
-- 作業ツリーに他セッションの未コミット変更があるので、`git stash` で退避しない。自分の差分は
-  `git diff -- <編集したファイル>` で確かめる。
-- transcript（`~/.claude/projects/**/*.jsonl`）を走査して使用実績を数えるときは、実行中セッション自身の transcript を除外する。
-  自分が打った `grep` の引数に skill のパスが入り、「今日その skill が参照された」と誤検出した（2026-09-10）。
-- skill 名の文字列一致は使用の証拠にならない（AGENTS.md の転載、skill 一覧、skill を編集したセッションに当たる）。数えるのは
-  Skill dispatch（`~/.claude.json` の `skillUsage` にも残る）と、assistant の tool_use の `Read` で `file_path` が `skills/<name>/` のものだけ。
-  `Edit` / `Write` は保守であって利用ではない。
-- Claude Code の transcript は `cleanupPeriodDays`（既定 30 日）で消える。集計の窓は日数で報告し、薄いときは
-  `skillUsage.lastUsedAt` の経過日数を併用する。Codex のログは長く残る。
 
 ## 前提にしている skill
 

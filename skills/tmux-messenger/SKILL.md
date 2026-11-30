@@ -1,9 +1,9 @@
 ---
-name: pane-send
+name: tmux-messenger
 description: "tmux または Herdr の pane で動くエージェント(codex / claude / pi など)へ、1 行のメッセージを確実に届ける。transport の選び方、本文と Enter を分けて送ること、着弾の確かめ方、決まった時刻に送る予約送信を持つ。「ペインに送って」「codex に報告して」「Claude に完了を伝えて」「4 時に codex に Enter を送って」のような依頼で使う。worker に実装を任せてレビューを繰り返すのは agent-orchestrate。"
 ---
 
-# pane-send
+# tmux-messenger
 
 pane への送信の正本。agent-orchestrate の task の投函と完了の報告(courier)も、このスクリプトで送る。
 

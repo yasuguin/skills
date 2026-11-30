@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # worker の pane へ task の 1 行を投函し、worker が処理を始めたのを確かめるまでを完了にする。
 #   dispatch_task.sh <worker-pane> <1 行のメッセージ>
-# 送るのは pane-send skill の送信スクリプト(隣に入れた skill の scripts/)。ここでは送る前後の確認だけを持つ。
+# 送るのは tmux-messenger skill の送信スクリプト(隣に入れた skill の scripts/)。ここでは送る前後の確認だけを持つ。
 # - Herdr(wN:pN): herdr_send.sh が着弾と working への切り替わりを確かめ、Enter だけを 1 回送り直すので、それに任せる。
 # - tmux(%NN): tmux は TUI が受け付けたかを返さないので、画面で確かめる。
 #   1. 起動中の表示が消え、入力欄が出るまで待つ。起動バナーの間に送ると本文が丸ごと飲まれる(codex で 2 回続けて消えた実測)。
@@ -12,13 +12,13 @@
 set -euo pipefail
 [[ $# -eq 2 ]] || { echo "usage: dispatch_task.sh <worker-pane> <1 行のメッセージ>" >&2; exit 2; }
 pane="$1" msg="$2"
-sender_dir="${AGENTS_PLAY_CATCH_SENDER_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/pane-send/scripts}"
+sender_dir="${AGENTS_PLAY_CATCH_SENDER_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/tmux-messenger/scripts}"
 
 if [[ "$pane" != %* ]]; then
-  [[ -f "$sender_dir/herdr_send.sh" ]] || { echo "error: $sender_dir/herdr_send.sh がない。agent-orchestrate の隣に pane-send skill を入れること" >&2; exit 1; }
+  [[ -f "$sender_dir/herdr_send.sh" ]] || { echo "error: $sender_dir/herdr_send.sh がない。agent-orchestrate の隣に tmux-messenger skill を入れること" >&2; exit 1; }
   exec bash "$sender_dir/herdr_send.sh" "$pane" "$msg"
 fi
-[[ -f "$sender_dir/tmux_send.sh" ]] || { echo "error: $sender_dir/tmux_send.sh がない。agent-orchestrate の隣に pane-send skill を入れること" >&2; exit 1; }
+[[ -f "$sender_dir/tmux_send.sh" ]] || { echo "error: $sender_dir/tmux_send.sh がない。agent-orchestrate の隣に tmux-messenger skill を入れること" >&2; exit 1; }
 
 ready_timeout="${AGENT_ORCHESTRATE_READY_TIMEOUT:-60}"
 running_timeout="${AGENT_ORCHESTRATE_RUNNING_TIMEOUT:-20}"

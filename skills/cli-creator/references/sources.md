@@ -1,8 +1,8 @@
 # 出典
 
-cli-creator の主張の根拠の一覧。各ファイルでは、主張の直後に出典を付けている。根拠の種類は次の 4 つ。
+cli-creator の主張の根拠の一覧。各主張の根拠は、末尾の「主張ごとの根拠」にまとめている。根拠の種類は次の 4 つ。
 
-- **出典**: 下の一覧の資料。リンクは各ファイル末尾の参照リンクに置く。
+- **出典**: 下の一覧の資料。
 - **取り決め**: 外部の出典ではなく、作者の環境・好み・過去の失敗から決めたもの。どこで決めたかを書く。
 - **経験則**: 一般に言われるが、一次情報が見つかっていないもの。新しい出典が見つかったら差し替える。
 - **実測**: 実際に動かして確かめた事実（いつ・何で確かめたかを書く）。ライブラリの版が上がったら確かめ直す。
@@ -47,3 +47,91 @@ cli-creator の主張の根拠の一覧。各ファイルでは、主張の直�
 - Typer https://typer.tiangolo.com/ ・ Click https://click.palletsprojects.com/ ・ Rich https://rich.readthedocs.io/en/stable/console.html — フレームワークと表示の部品。
 
 uv・packaging・Typer・Click・Rich の URL は、2026-11-25 には取得し直していない。
+
+## 主張ごとの根拠
+
+SKILL.md と references/python-uv.md の主張と、その根拠の対応。主張を足す・直すときは、ここに根拠を足す。
+
+### 冒頭
+
+- 内部ロジックは構造化データを返す engine、人間向け TUI や色付き表示は renderer の 1 つとして実装する。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)
+
+### Core Defaults
+
+- 新規の単独ツールの既定は Python + `uv`。 — 取り決め: cli-creator の既定
+- 単発ツールでも、将来の変更を見越して `main(argv=None) -> int`、テスト可能な core logic、README… — 取り決め
+- 他言語のほうが適切なら、理由を明示して選ぶ。 — 経験則
+- Python CLI framework は repo と用途で選ぶ。 — 経験則。各フレームワークの機能は上の一覧の公式ドキュメント
+- `Rich` は presentation renderer として使い、machine-readable output に混ぜない — 出典: [clig: Output](https://clig.dev/#output)
+
+### 1. Product surface を決める
+
+- まず次を短く固定する。 — 取り決め: 作り始める前に決めておくと手戻りが減る項目
+- 起動画面のバッジの名前は CLI の product / command 名と一致させる(既存の CLI と重なっても、用途と意図で決める) — 取り決め
+- 色を決めたら名前のバッジと入力欄の `?` / `›` を同じ accent color で揃え、`NO_COLOR` / 非 TTY … — 取り決め。色を止める条件の出典: [NO_COLOR](https://no-color.org/)、[clig: Output](https://clig.dev/#output)
+
+### 2. Architecture を分ける
+
+- 次の分離を基本にする。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537) の data と presentation の分離。4 つへの分け方は経験則
+
+### 3. Command surface を作る
+
+- root `--help` だけで、何ができるかと最初に何をすべきかが分かるようにする — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[clig: Help](https://clig.dev/#help)
+- `-h` と `--help` の両方で help を出し、ほかの flag より優先する。`-h` を別の意味に使わない — 出典: [clig: Help](https://clig.dev/#help)
+- command は機能別に group 化し、初手には `(start here)` のように明示する。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)
+- 各 command に、動詞で始まる 1 行の要約・詳しい説明・コピーして使える例 3〜5 個を付ける — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[clig: Help](https://clig.dev/#help)、[Anthropic](https://www.anthropic.com/research/writing-tools-for-agents)
+- 中心の対象（URL・ファイル・ID）1 つは positional argument、それ以外の指定は `--flag`。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)。[clig: Arguments and flags](https://clig.dev/#arguments-and-flags) は flag を優先するよう勧めるので、positional は中心の 1 つに限る。2026-11-25 に維持を決めた
+- shorthand は全 command で意味を揃える(`-o` は常に output 系) — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[clig: Arguments and flags](https://clig.dev/#arguments-and-flags)
+- subcommand や長い flag の省略形を受けない(argparse は `allow_abbrev=False`) — 出典: [clig: Subcommands](https://clig.dev/#subcommands)、[argparse](https://docs.python.org/3/library/argparse.html)
+- 知らない command は既定の command に流さず、exit 2 と近い候補を出す。候補を勝手に実行しない — 出典: [clig: Subcommands](https://clig.dev/#subcommands)、[clig: Errors](https://clig.dev/#errors)
+- `--version` を入れる。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[clig: Arguments and flags](https://clig.dev/#arguments-and-flags)
+- 長い workflow は `start / status / get / cancel / resume` などの stateless command に分ける — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)。動詞の組は経験則
+- destructive action は `--yes` / `--force` / `--confirm <resource-name… — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[clig: Arguments and flags](https://clig.dev/#arguments-and-flags)
+- 変更を伴う command には `--dry-run` を付ける。 — 出典: [clig: Arguments and flags](https://clig.dev/#arguments-and-flags)、[Poehnelt](https://justin.poehnelt.com/posts/rewrite-your-cli-for-ai-agents/)
+
+### 4. Output mode を設計する
+
+- data-producing command には原則 structured mode を付ける。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[clig: Output](https://clig.dev/#output)
+- `--plain` または `--no-tui` で prompt・spinner・color・起動画面を抑える — `--no-tui` の出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)。`--plain` は clig では「grep しやすい 1 行 1 件」の意味だが、ここでは装飾を抑える意味で使う。取り決め: 手元の 21 ツールがこの意味で使っている
+- NDJSON (1 line = 1 event) — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[NDJSON](https://github.com/ndjson/ndjson-spec)
+- stdout は data・通常の結果、stderr は diagnostics・warnings・progress・hints — stdout と stderr の分け方の出典: [clig: The Basics](https://clig.dev/#the-basics)
+- `NO_COLOR` と `TERM=dumb` と `--no-color` は色だけを止める。 — 出典: [clig: Interactivity](https://clig.dev/#interactivity)、[Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[NO_COLOR](https://no-color.org/)、[clig: Output](https://clig.dev/#output)。CI は経験則
+- Agent の context window を守る設計: — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[Anthropic](https://www.anthropic.com/research/writing-tools-for-agents)
+- `--env prod` で named environment を切り替えられるようにする。 — 出典: [XDG](https://specifications.freedesktop.org/basedir/latest/)、[Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)
+- 時間のかかる処理は 100ms 以内に何かを出し、長い処理には進捗を stderr に出す。 — 出典: [clig: Robustness](https://clig.dev/#robustness-guidelines)
+
+### 5. 起動画面と入力欄を作る（対話起動する CLI だけ）
+
+- 折り返しは文字数ではなく表示幅で数える。 — 取り決め: 2026-11-25。根拠の詳細は startup-screen.md
+
+### 6. Error guidance と exit code
+
+- error は次の action まで示す — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)、[clig: Errors](https://clig.dev/#errors)、[Anthropic](https://www.anthropic.com/research/writing-tools-for-agents)
+- 見出しは、本文が日本語の CLI でも英語の `Error:` / `Hint:` / `Warning:` にする — 取り決め: 2026-11-25 の作者の指定。grep しやすく、エージェントも見出しで見分けやすい
+- 重い処理や API 呼び出しの前に、設定・認証・接続を確かめて早く失敗する。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)
+- 成功したときも、次に打つとよい command があれば 1 行で示す。 — 出典: [clig: Output](https://clig.dev/#output)
+- exit code: — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)。2 = 使い方の誤りは [argparse](https://docs.python.org/3/library/argparse.html) とも一致。値の割り当ては CLI ごとに割れていて、[gh](https://cli.github.com/manual/gh_help_exit-codes) は 4 = 要認証。sysexits は非推奨なので使わない
+- 操作が失敗したら non-zero にする。 — 出典: [clig: The Basics](https://clig.dev/#the-basics)
+
+### 7. Python + uv で実装する(references/python-uv.md)
+
+- 実装は「8. Tests」の観点を 1 つずつ先にテストで書き、赤を確認してから通す（red-green）。 — 取り決め
+- root project なら `pyproject.toml` に dependency と `[project.scripts]` … — 出典: [pyproject.toml](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)
+- 単発 script なら `uv run path/to/script.py` を README に書く — 出典: [uv](https://docs.astral.sh/uv/guides/projects/)
+- 外部依存追加時は `uv lock` まで更新する。 — 出典: [uv](https://docs.astral.sh/uv/guides/projects/)
+- エントリポイントは `main(argv=None, *, input_func=input, output=sys.stdout, error=sys.stderr) -> int` — 取り決め: テストで入出力を差し替えるため
+- Ctrl-C と問いかけ中の Ctrl-D は `main` 自身で受け止め、exit 130 にする(128 + SIGINT の 2) — 出典: [Bash: Exit Status](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html)、[clig: Signals](https://clig.dev/#signals)
+- `[project.scripts]` から入るコマンドは `main` を直接呼ぶので、`if __name__ == "__main__":` の try/except は通らない — 実測: 2026-11-25、手元の 21 ツールで Ctrl-C・Ctrl-D とも Traceback が出ていた
+- 色の判定（起動画面・入力欄）は `environ` 引数を受け、テストで `os.environ` を差し替えられるようにする。 — 取り決め
+- prompt / output / downloader / subprocess は注入できる形にしてテスト可能にする。 — 取り決め
+
+### 8. Tests と verification
+
+- 7 の実装は、最低限、次を 1 つずつテスト先行で固定する。 — 取り決め
+- テストを外部ネットワークや本物の destructive action に依存させない — 取り決め
+- CLI のディレクトリを repo の型検査・lint の対象に入れる — 取り決め: 型検査の外にあって誤りを見逃した実例から([service-client-cli.md](service-client-cli.md))
+
+### 9. Docs
+
+- README には次を置く。 — 出典: [clig: Documentation](https://clig.dev/#documentation) の「端末の中でも Web でも引ける、版に合った説明」。項目の並びは取り決め
+- エージェント向けには repo の root に `AGENTS.md`、複雑な workflow は `skills/` に置く。 — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)

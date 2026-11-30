@@ -306,7 +306,45 @@ fi
 
 if matches '(^|[[:space:];&|])git[[:space:]]+checkout[[:space:]]+(-B|-f|--force|--|\.)([[:space:]]|$)' || \
   matches '(^|[[:space:];&|])git[[:space:]]+checkout[[:space:]].*[[:space:]]--[[:space:]]'; then
-  block "危険なパターンが検出されました: Git checkout による破壊的な上書き。ブランチ移動は git switch、作業ツリーの変更を捨てるなら対象を示してユーザーに ! git checkout -- <path> を頼む(git stash はほかのセッションの変更を巻き込むので使わない)、コミット済み変更を打ち消す場合は git revert <commit>、内容確認だけなら git diff / git show を使ってください"
+  block "危険なパターンが検出されました: Git checkout による破壊的な上書き。ブランチ移動は git switch、作業ツリーの変更を捨てるなら対象を示してユーザーに ! git checkout -- <path> を頼む(git stash はほかのセッションの変更を巻き込むので使わない)、コミット済み変更を打ち消す場合は git revert <commit>、過去の版のファイルを取り出すなら（そのファイルに未 commit の変更が無いとき）git restore --source=<rev> -- <path>、内容確認だけなら git diff / git show を使ってください"
+fi
+
+# --- git restore: 未 commit の変更があるファイルの上書きは止める ---
+# 変更の無いファイルを過去の版に戻すのは、git から取り出す正式な道なので通す（2026-11-30 retro）。
+# 変更中のファイルは、ほかのセッションの作業を消しうる。--staged だけは index しか変えないので通す。
+# 未追跡のファイル（??）は git restore が触らないので数えない。
+git_restore_overwrites_changes() {
+  local seg token after=0 staged=0 worktree=0 want_arg=0 status
+  local -a paths=()
+  while IFS= read -r seg; do
+    [[ $seg =~ (^|[[:space:]])git[[:space:]]+restore([[:space:]]|$) ]] || continue
+    after=0; staged=0; worktree=0; want_arg=0; paths=()
+    for token in $(echo "$seg" | sed -E 's/["'"'"']//g'); do
+      if [[ "$after" == "0" ]]; then
+        [[ "$token" == restore ]] && after=1
+        continue
+      fi
+      if [[ "$want_arg" == "1" ]]; then want_arg=0; continue; fi
+      case "$token" in
+        --) continue ;;
+        -S|--staged) staged=1 ;;
+        -W|--worktree) worktree=1 ;;
+        -s|--source) want_arg=1 ;;
+        -*) ;;
+        *'$'*|*'`'*|'~'*) return 0 ;;
+        *) paths+=("$token") ;;
+      esac
+    done
+    [[ "$staged" == "1" && "$worktree" == "0" ]] && continue
+    [[ ${#paths[@]} -gt 0 ]] || continue
+    status=$(git -C "$CWD" status --porcelain -- "${paths[@]}" 2>/dev/null) || return 0
+    [[ -n "$(printf '%s\n' "$status" | grep -v -e '^??' -e '^!!' -e '^$')" ]] && return 0
+  done <<< "$(printf '%s\n' "$COMMAND" | sed -E 's/(;|&&|\|\||\|)/\n/g')"
+  return 1
+}
+
+if matches '(^|[[:space:];&|])git[[:space:]]+restore([[:space:]]|$)' && git_restore_overwrites_changes; then
+  block "git restore が、未 commit の変更があるファイル（またはパスを決められない引数）を上書きします。ほかのセッションの変更を消しうるので止めました。自分の変更を捨てるなら、対象を示してユーザーに ! git restore -- <path> を頼んでください。過去の版を取り出すのは、変更の無いファイルなら git restore --source=<rev> -- <path> で通ります"
 fi
 
 # --- git push --delete / -d: 削除する ref がすべて作業ブランチの接頭辞なら通す ---

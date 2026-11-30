@@ -27,6 +27,10 @@ from markdown_it import MarkdownIt
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 REWRITE_PROMPT = SKILL_DIR / "references/rewrite-prompt.md"
+# 好みと診断の記録の置き場。既定は skill の references(skill と記録が一緒に動く)。OUTPUT_STYLE_SHINDAN_DIR で外へ出せる
+# (配備した写しに書くと配備し直しで消える環境や、公開版を更新しても記録と衝突させたくない環境のため)
+def records_dir() -> Path:
+    return Path(os.environ.get("OUTPUT_STYLE_SHINDAN_DIR") or SKILL_DIR / "references").expanduser()
 # 返事の Markdown は CommonMark で読む。Python の markdown は、番号付きリストの中のコードブロックを地の文にし、番号も 1 に戻した（2026-11-30）
 MD = MarkdownIt("commonmark", {"html": False}).enable("table")
 
@@ -295,8 +299,8 @@ def cmd_tally(args):
 
 
 def cmd_sync_doctor(args):
-    # 好みと診断の記録の正本は shindan の references。doctor の references はそこから作る生成物で、手で直さない
-    source = Path(args.source)
+    # 好みと診断の記録の正本は records_dir()。doctor の references はそこから作る生成物で、手で直さない
+    source = Path(args.source) if args.source else records_dir()
     if not (source / "preferences.md").is_file():
         sys.exit(f"{source / 'preferences.md'} が無い。先に SKILL.md の 5 の手順で好みを記録してから回す")
     doctor = Path(args.skills_dir).expanduser() / "output-style-doctor"
@@ -339,7 +343,7 @@ def main():
     p.add_argument("--round", required=True)
     p = sub.add_parser("sync-doctor", help="output-style-doctor を作る・references を作り直す")
     p.add_argument("--skills-dir", required=True, help="doctor を置く skill のディレクトリ（例: ~/.claude/skills）")
-    p.add_argument("--source", default=str(SKILL_DIR / "references"), help="好みと診断の記録の正本")
+    p.add_argument("--source", default=None, help="好みと診断の記録の正本。既定は OUTPUT_STYLE_SHINDAN_DIR、無ければこの skill の references")
     args = parser.parse_args()
     {"rewrite": cmd_rewrite, "answers": cmd_answers, "page": cmd_page, "tally": cmd_tally, "sync-doctor": cmd_sync_doctor}[args.command](args)
 

@@ -56,7 +56,7 @@ bash "$AO/scripts/report_route.sh" "$route_dir/route" <slug> /tmp/<slug>-report.
 - コミット禁止（レビュー・commit は主 session が行う）
 - 報告手順（report ファイルパスと `mark_report_done.sh`。ブロック時も必ず報告）
 
-投函は pane-send の transport 別スクリプト（Herdr は `herdr_send.sh`、tmux は `tmux_send.sh`）を使い、
+投函は tmux-messenger の transport 別スクリプト（Herdr は `herdr_send.sh`、tmux は `tmux_send.sh`）を使い、
 Herdr では `agent_status=working` への遷移を確認してからターンを終える。
 
 ### 3. レビュー（裏取り必須）

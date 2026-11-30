@@ -23,7 +23,7 @@ npx skills@latest add yasuguin/skills --skill grill-visual
 ## Skills
 
 - **[agent-doctor](skills/agent-doctor)**: AI エージェント（Claude Code・Codex）の開発環境を 3 つの面から診断し、問題を生んでいるルールの場所まで辿って、承認したものだけ直します。主役はルールの最適化です。instruction file や skill に文章で書いたルールを棚卸しし、settings・hook・agent 定義・Codex の rules と profile・lint・test の機械的な強制へ移し、重複を削り、書いてあることと実際の強制のずれを直します。速度の診断は、会話ログと hook の実測から開発が遅い原因を見つけます。コストの診断は、利用を API の定価に換算し、料金を押し上げているもの（サブエージェントの型・project・セッション・キャッシュ読み）を見つけます。Python（`uv`）が要ります。週 1 回の自動集計まで欲しいときは、skill を同梱した [agent-doctor の plugin](plugins/agent-doctor) を代わりに入れてください（両方入れると skill が 2 つになります）。
-- **[agent-orchestrate](skills/agent-orchestrate)**: tmux（または Herdr）の pane で動く codex・claude・pi に実装を任せ、完了報告のレビューと再依頼を繰り返してゴールまで進めます。pane への送信は pane-send を使います。
+- **[agent-orchestrate](skills/agent-orchestrate)**: tmux（または Herdr）の pane で動く codex・claude・pi に実装を任せ、完了報告のレビューと再依頼を繰り返してゴールまで進めます。pane への送信は tmux-messenger を使います。
 - **[ask-me](skills/ask-me)**: エージェントが聞きたいことを長い文章にまとめて返してきたとき、その問いを 1 論点 1 問の質問カードに分け直させます。全部を読んで答えを組み立てる手間をなくし、選ぶだけで答えられるようにするためのものです。
 - **[ban-rule-manager](skills/ban-rule-manager)**: 「〜は使わない」という決まりを文章で頼まず、Claude Code の PreToolUse hook で止めます。禁止の内容は JSON の registry に書くだけで、hook のエンジンは同梱しています。hook を入れる前のコードや、ほかのエージェントが書いたコードを遡ってスキャンする script も付いています。`jq` と `perl` が要ります。
 - **[cli-creator](skills/cli-creator)**: CLI を作る・直すときに、command の構成・`--help` の例・`--json`・失敗のヒントと終了コード・テストまでを、エージェントにも人にも使いやすい形にそろえます。
@@ -32,9 +32,9 @@ npx skills@latest add yasuguin/skills --skill grill-visual
 - **[image-gen](skills/image-gen)**: 写真・図解・イラスト・アイコンを AI で作る、または既存の画像を直して差し替えます。`gemini-api` の CLI（Vertex AI も使える `gmn` でも可）で `gemini-nano-banana-2.1` を呼ぶか、codex の GPT Image に任せます。写真の AI 臭さを抑える工夫（黒つぶれを持ち上げるトーン補正、プロンプトのテンプレート）、緑背景を抜く透過素材、生成し直さずに色や余白だけを直す手順を持っています。`uv` が要ります。
 - **[just-ask](skills/just-ask)**: 編集せずに読むだけで答えるモード。「まず調査だけ」「まだ作業しないで」と言ったときに、実測で裏を取って短く答えます。
 - **[output-style-shindan](skills/output-style-shindan)**: Gemini で書き直した AGENTS.md・skill・docs が本当に好みかを確かめます。書き直し前と後をそれぞれ指示書にしてサブエージェントに同じお題へ答えさせ、左右を伏せた返事から選んでもらいます。溜めた好みは、Claude Code の output style や、文書を好みに直す output-style-doctor の skill にできます。`uv` と、`gemini-api` か `gmn` の CLI が要ります。
-- **[pane-send](skills/pane-send)**: tmux や Herdr の pane で動くエージェントへ、1 行のメッセージを確実に届けます（Enter の分離・着弾の確認・時刻指定の送信）。
 - **[skill-kaizen](skills/skill-kaizen)**: 会話の中のフィードバックや繰り返しの修正から、既存の skill を磨くべきタイミングを見つけて直します。継ぎ足すだけでなく、重複や古い記述を削るところまで見ます。
 - **[test-human-walkthrough](skills/test-human-walkthrough)**: 架空のユーザーになって、Web アプリ（claude-in-chrome）や macOS のアプリを一操作ずつ触り、気になる点を根拠と証拠付きで報告する探索的テストです。
+- **[tmux-messenger](skills/tmux-messenger)**: tmux や Herdr の pane で動くエージェントへ、1 行のメッセージを確実に届けます（Enter の分離・着弾の確認・時刻指定の送信）。
 - **[writing-ja-gemini](skills/writing-ja-gemini)**: Gemini に日本語を書かせる・自然なビジネス日本語へ書き直させ、差分を見せてから反映します。モデルの選び方、長文を構造を崩さずに分ける手順、ほかの writing の skill が書いた下書きの仕上げを持っています。`gemini-api` の CLI か、Vertex AI も使える `gmn` で呼びます。
 
 ## Plugins（Claude Code の hook）

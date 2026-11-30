@@ -53,8 +53,13 @@ def without_heredoc_bodies(command):
     return "\n".join(kept)
 
 
+# 2>&1・>/dev/null・< file などのリダイレクト。& を区切りと読むと 2> がブランチの名前に混ざり、
+# 消せるブランチまで止めていた（2026-11-30 retro）。コマンドを読む前に取り除く。
+REDIRECT = re.compile(r"(?<!\S)\d*(?:>>|>|<)(?:&\d+|\s*[^\s;&|]+)")
+
+
 def commands(command, cwd):
-    command = without_heredoc_bodies(command)
+    command = REDIRECT.sub(" ", without_heredoc_bodies(command))
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
@@ -173,7 +178,42 @@ def branch_allowed(state, repo, name):
         return True
     return any(name != base and subprocess.run(
         ["git", "-C", str(repo), "merge-base", "--is-ancestor", sha, "refs/heads/" + base],
-        capture_output=True, timeout=5).returncode == 0 for base in ("main", "master"))
+        capture_output=True, timeout=5).returncode == 0 for base in ("main", "master")) \
+        or squash_merged(repo, name, sha)
+
+
+def _patch_id(repo, *diff_args):
+    diff = subprocess.run(["git", "-C", str(repo), "diff", *diff_args], capture_output=True, timeout=10)
+    if diff.returncode != 0 or not diff.stdout:
+        return ""
+    done = subprocess.run(["git", "-C", str(repo), "patch-id", "--stable"], input=diff.stdout,
+                          capture_output=True, timeout=10)
+    return done.stdout.decode().split(" ", 1)[0] if done.returncode == 0 else ""
+
+
+def squash_merged(repo, name, sha):
+    """ブランチの変更が、既定ブランチに取り込み済みかを手元だけで判定する。
+    squash でマージするとブランチは main の祖先にならず、マージ後にリモートのブランチも消えるので、
+    祖先かどうかでは分からない（公開 repo は squash が既定。2026-11-30 retro）。
+    gh で PR を引くと、フックの環境ではプロキシが渡らず GitHub に届かないので、通信は使わない。次のどちらかで取り込み済みとみなす。
+    - main にマージしても main の tree が変わらない（merge commit で入ったもの、など）
+    - 分岐点からブランチの先までの変更全体と同じ patch-id の commit が、分岐点より後の main にある（squash の commit）"""
+    for base in ("main", "master"):
+        ref = "refs/heads/" + base
+        if name == base or not git(repo, "rev-parse", "--verify", "-q", ref):
+            continue
+        fork = git(repo, "merge-base", ref, sha)
+        want = fork and _patch_id(repo, fork, sha)
+        if not want:
+            # 中身の変更が無いブランチ（空の commit だけ）は、ほかのセッションが作ったばかりの作業ブランチかもしれないので数えない
+            continue
+        merged = git(repo, "merge-tree", "--write-tree", ref, sha)
+        if merged and merged.splitlines()[0] == git(repo, "rev-parse", ref + "^{tree}"):
+            return True
+        for commit in git(repo, "rev-list", "--no-merges", "--max-count=500", f"{fork}..{ref}").split():
+            if _patch_id(repo, commit + "^", commit) == want:
+                return True
+    return False
 
 
 def worktree_target(repo, value):

@@ -1,24 +1,20 @@
 # 投函の前後の確認(詳細)
 
-SKILL.md の Workflow 2 の末尾と Workflow 4 の詳細。worker が入力を受け付けるかの確認、初回起動の信頼ダイアログ、
-投函したあとに処理が始まったかの確認、バックグラウンドの完了通知を持つ。送ること自体は pane-send skill が正本。
+SKILL.md の Workflow 2 の末尾と Workflow 4 の詳細。投函の前後の確認(dispatch_task.sh)、初回起動の信頼ダイアログ、
+バックグラウンドの完了通知を持つ。送ること自体は pane-send skill が正本。
 `<skill-dir>` は、この skill(SKILL.md のあるディレクトリ)の絶対パスを指す。
 
-## 投函の前: 入力を受け付けるか
+## 投函の前後の確認はスクリプトが行う
 
-- **投函の前に、worker が入力を受け付ける状態かを確かめる**。`ensure_worker_pane.sh` は agent ごとの準備完了マーカーを確かめてから worker の ID を返す
-  (codex: 入力欄の `›` プロンプト、claude: ステータス行の `Ctx:`、pi: ステータス行の `(auto)`)。マーカーを確かめられなければタイムアウトしてエラーで終わるので、
-  自動で回避せず、pane を見てユーザーに対応を相談する。起動直後の `idle` だけを根拠に task を送らない。tmux では念のため、**投函の直前にも until ループでもう一度確かめる**
-  (1 回の capture では足りない。起動バナーが出ている間に投函すると丸ごと飲まれる)。
+`bash <skill-dir>/scripts/dispatch_task.sh <worker-pane> '<1 行のメッセージ>'` で投函する。終了コードのとおりに扱い、0 以外で「worker に任せた」と報告しない。
 
-```sh
-for i in $(seq 1 30); do
-  snap=$(tmux capture-pane -p -t "$worker")
-  if grep -qE "loading|Initializing|MCP startup" <<<"$snap"; then sleep 2; continue; fi
-  grep -qE "›|Ctx:|Ask anything|\(auto\)" <<<"$snap" && break   # agent ごとの入力プロンプト
-  sleep 2
-done
-```
+- tmux では、起動中の表示(`loading`・`Initializing`・`MCP startup`)が消えて入力欄(`›`・`Ctx:`・`Ask anything`・`(auto)`)が出るまで待ってから送る。
+  起動バナーの間に送ると本文が丸ごと飲まれるため。`ensure_worker_pane.sh` の準備完了の確認だけでは足りない(1 回の capture では、出たばかりのバナーを見逃す)。
+- 送ったあと、実行中の表示(`Working`・`esc to interrupt`)が出るのを待つ。出なければ 1 回だけ立て直す。画面に本文が残っていれば Enter だけを、
+  消えていれば本文を送り直す(入力欄に本文が残っているのに本文を送ると、同じ task を二重に投函する)。
+- Herdr では pane-send の `herdr_send.sh` に任せる。着弾と、`idle` だった agent が `working` に変わったことを確かめ、Enter だけを 1 回送り直す。
+- 終了コード 1 は投函を確かめられなかったこと、3 は信頼の確認ダイアログが出ていること(下の節のとおり人が答える)。
+  入力欄や実行中の表示が agent の更新で変わったら、`AGENT_ORCHESTRATE_PROMPT_RE`・`AGENT_ORCHESTRATE_RUNNING_RE` で差し替えてから、スクリプトの既定値を直す。
 
 ## 初回起動の信頼ダイアログ
 
@@ -31,16 +27,6 @@ done
     (同じ repo の codex をすでに起動していれば出ない。1 段目で `ensure_worker_pane.sh` の判定が通り、出会わないこともある)。
 
   これは初回起動の環境の確認で、task の実行中の設計の承認とは別物なので、同じ pane への 1 回きりの介入として扱ってよい。
-
-## 投函のあと: 処理が始まったか
-
-- **task の投函は、worker が処理を始めたのを確かめるまでを完了とする**。送るだけで止めると、入力欄に残ったままの task や、起動直後の再描画で飲まれた本文を見逃す。
-  - Herdr: 送る前に `idle` だったなら、`herdr_send.sh` の成功出力だけで完了とせず、`herdr pane get "$worker"` で `agent_status=working` に変わったことを確かめる。
-    変わらなければ `herdr_send.sh` が Enter だけを 1 回送り直す。
-  - tmux: `tmux_send.sh` が正常に終わっても、tmux server が受け付けたことしか分からない。送ったあと、`tmux capture-pane` で `Working` や `esc to interrupt` のような
-    実行中の表示に変わるのを最大 20 秒待つ。変わらなければ ENTER を 1 回だけ送り直す。それでも変わらず、入力欄が**空**(プレースホルダーが出ている)なら、
-    本文が丸ごと落ちたので、本文を 1 回だけ送り直してよい(空の入力欄へ送り直しても二重の投函にならない。入力欄に本文が残っているなら ENTER だけを送り直す)。
-  - それでも確かめられなければ投函の失敗として止まり、「worker に任せた」とは報告しない。
 
 ## バックグラウンドの完了通知(追加で使ってよい経路)
 

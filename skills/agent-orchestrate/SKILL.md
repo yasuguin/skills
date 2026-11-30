@@ -123,8 +123,8 @@ worker=$(bash <skill-dir>/scripts/ensure_worker_pane.sh "$worker_agent" <対象�
 ```
 
 - worker 専用の起動オプションと Herdr での起動の中身は [references/worker-launch.md](references/worker-launch.md)。
-- **投函の前に、worker が入力を受け付ける状態かを確かめ、その repo で初めて起動したときは信頼の確認ダイアログを片付ける**。
-  起動直後の `idle` だけを根拠に task を送らない。確かめ方は [references/dispatch.md](references/dispatch.md)(毎回読む)。
+- **その repo で初めて起動したときは、信頼の確認ダイアログを片付けてから投函する**。入力を受け付けるかは dispatch_task.sh が確かめる。
+  答え方は [references/dispatch.md](references/dispatch.md)。
 - **route manifest を作り、courier を起動する**。task の slug ごとに `route_dir=$(mktemp -d /tmp/<slug>-route.XXXXXX)` を作り、`route_file="$route_dir/route"` とする。
   続けて `bash <skill-dir>/scripts/report_route.sh <route-file> <task-id> <report-file> "$worker_role" "$worker"` を実行する。
   - script は、起動時の環境変数(`HERDR_PANE_ID` / `TMUX_PANE`)で投函する側の pane を確かめ、`transport`、`origin`、`worker_role`、`worker_pane`、`reply_to`、
@@ -155,14 +155,15 @@ worker=$(bash <skill-dir>/scripts/ensure_worker_pane.sh "$worker_agent" <対象�
 
 ### 4. 投函
 
-- pane-send skill の手順で、worker の pane へ 1 行のメッセージを送る。
+- `bash <skill-dir>/scripts/dispatch_task.sh "$worker" '<1 行のメッセージ>'` で、worker の pane へ 1 行のメッセージを投函する
+  (送るのは pane-send の送信スクリプト。dispatch_task.sh は送る前後の確認を持つ)。
 
 ```
 /tmp/<slug>-task.md を読んで、その指示どおり作業してください。完了・ブロック時の報告手順もそのファイルにあります。
 ```
 
-- **task の投函は、worker が処理を始めたのを確かめるまでを完了とする**。確かめ方と送り直しの条件は [references/dispatch.md](references/dispatch.md)。
-  確かめられなければ投函の失敗として止まり、「worker に任せた」とは報告しない。
+- **task の投函は、worker が処理を始めたのを確かめるまでを完了とする**。dispatch_task.sh が 0 以外で終わったら投函の失敗として止まり、
+  「worker に任せた」とは報告しない。終了コードの意味は [references/dispatch.md](references/dispatch.md)。
 - **courier は必ず使う**。orchestrator も worker もどの CLI エージェントでもよく、入れ子の委譲も起こりうる。courier による `[報告]` の着弾は、
   ホストの CLI の機能に頼らずに成り立つただ 1 つの経路で、やりとり全体が端から端まで通ったかもこれで確かめる。
 - **追加で使ってよい経路**: ホストの CLI が「バックグラウンドの処理が終わると通知が届き、ターンが自動で再開する」と

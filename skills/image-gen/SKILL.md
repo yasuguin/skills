@@ -1,7 +1,6 @@
 ---
 name: image-gen
 description: "写真・図解・イラスト・アイコン・アイキャッチなどの画像を AI で作る、または既存の画像を直して差し替える。生成手段は 2 つ持ち、同梱の uv スクリプト（gemini-api か gmn の CLI で gemini-nano-banana-2.1 を呼ぶ）か、codex の imagegen skill（GPT Image）への委譲かを選ぶ。trigger は「画像を作って」「写真を生成して」「図解を画像にして」「イラストを生成して」「アイコン画像を作って」「背景を透過して」「この画像だけテイストが違うので直して」「画像を差し替えて」「nano-banana で」「image-gen で」など画像の生成・修正の依頼全般。"
-disable-model-invocation: true
 ---
 
 # image-gen

@@ -313,7 +313,7 @@ fi
 # 作業ブランチはマージ後に消すもので、消しても PR と手元の remote-tracking ref の reflog から戻せる。
 # main などの共有ブランチは戻すのに他人の手が要るので止める。; & | と改行で区切ったコマンドごとに、
 # remote を除く位置引数をすべて見る（ref を 1 つも書かない削除も止める）。
-DELETABLE_BRANCH='^(claude|feature|features|feat|fix|issue|issues|chore)/[A-Za-z0-9._/-]+$'
+DELETABLE_BRANCH='^(claude|feature|features|feat|fix|issue|issues|chore|docs|refactor|test|perf|ci|build|style|integration)/[A-Za-z0-9._/-]+$'
 push_deletes_only_work_branches() {
   # $1: ; & | を含まない 1 コマンド。git push の削除でなければ 0
   local token seen_git=false in_push=false skip_next=false deleting=false remote_seen=false
@@ -357,7 +357,7 @@ push_deletes_only_work_branches() {
 for line in "${CMD_LINES[@]}"; do
   while IFS= read -r segment || [ -n "$segment" ]; do
     push_deletes_only_work_branches "$segment" || \
-      block "危険なパターンが検出されました: 作業ブランチ以外のリモートブランチ削除。削除してよいのは claude/ feature/ features/ feat/ fix/ issue/ issues/ chore/ で始まるブランチだけです"
+      block "危険なパターンが検出されました: 作業ブランチ以外のリモートブランチ削除。削除してよいのは claude/ feature/ features/ feat/ fix/ issue/ issues/ chore/ docs/ refactor/ test/ perf/ ci/ build/ style/ integration/ で始まるブランチだけです"
   done <<< "$(printf '%s' "$line" | tr ';&|' '\n\n\n')"
 done
 

@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""ブランチ作成の実績をセッションに記録し、後片付けの許可を判定する。"""
+"""git の操作をセッションごとに記録して判定する。
+
+- ブランチ作成の実績を記録し、ブランチ・stash・worktree の後片付けの許可を判定する。
+- 作業ツリーの HEAD の取り合いを止める。セッションが最後に見た HEAD と今の HEAD が違うとき、
+  HEAD を動かす・HEAD に積むコマンド（commit・merge・reset など）を拒む。同じ作業ツリーを別のセッションが
+  切り替えると、自分のブランチに commit したつもりで別のブランチに載るため。
+"""
 
 import hashlib
 import json
@@ -210,6 +216,87 @@ def stash_drop_allowed(repo, args):
     return result.returncode == 0
 
 
+# HEAD に積む・HEAD を動かすコマンド。HEAD の不一致のときに止める。
+HEAD_WRITERS = {"commit", "merge", "rebase", "reset", "cherry-pick", "revert", "pull", "am", "stash"}
+
+
+def head_kind(git_repo, args):
+    """switch: 明示のブランチの切り替え（HEAD を受け入れ直す）。write: 不一致なら止める。read: それ以外。"""
+    if not args:
+        return "read"
+    name, rest = args[0], args[1:]
+    if name == "switch":
+        return "switch"
+    if name == "checkout":
+        if "--" in rest:
+            return "read"
+        if any(arg in {"-b", "-B", "--detach"} for arg in rest):
+            return "switch"
+        positional = [arg for arg in rest if not arg.startswith("-")]
+        # ファイルの取り出し（git checkout f.txt）は HEAD を受け入れ直す操作にしない。
+        if len(positional) == 1 and git(git_repo, "rev-parse", "--verify", "--quiet", positional[0] + "^{commit}"):
+            return "switch"
+        return "read"
+    if name == "stash" and rest[:1] in (["list"], ["show"]):
+        return "read"
+    return "write" if name in HEAD_WRITERS else "read"
+
+
+def worktree_head(git_repo):
+    """作業ツリーと、その HEAD（ブランチなら refs/heads/<name>、detached なら commit）。"""
+    top = git(git_repo, "rev-parse", "--show-toplevel")
+    if not top:
+        return None, None
+    return top, git(git_repo, "symbolic-ref", "-q", "HEAD") or git(git_repo, "rev-parse", "--verify", "--quiet", "HEAD")
+
+
+def head_path(state, top):
+    return state / ("head-" + key(top) + ".json")
+
+
+def short_head(value):
+    return value.removeprefix("refs/heads/") if value.startswith("refs/") else value[:12]
+
+
+def head_git_command(cwd, argv):
+    """HEAD の判定用。-c の設定は作業ツリーを変えないので読み飛ばす（git_command は削除の判定のため捨てる）。"""
+    if not argv or Path(argv[0]).name != "git":
+        return None, []
+    args = list(argv[1:])
+    while len(args) > 1 and args[0] == "-c":
+        args = args[2:]
+    return git_command(cwd, ["git", *args])
+
+
+def head_guard(payload, state, parsed, event):
+    """HEAD の不一致を調べる。止めるなら deny の応答、そうでなければ None。Post では見た HEAD を記録する。"""
+    switched = set()
+    for repo, argv in parsed:
+        git_repo, args = head_git_command(repo, argv)
+        if not git_repo or not args:
+            continue
+        top, current = worktree_head(git_repo)
+        if not top or not current:
+            continue
+        kind = head_kind(git_repo, args)
+        record = head_path(state, top)
+        seen = (read_state(record) or {}).get("head")
+        if event == "PreToolUse":
+            if kind == "switch":
+                switched.add(top)
+            elif kind == "write" and top not in switched and seen and seen != current:
+                return {"hookSpecificOutput": {"hookEventName": event, "permissionDecision": "deny",
+                        "permissionDecisionReason": (
+                            f"作業ツリー {top} の HEAD が、このセッションが最後に見た {short_head(seen)} から "
+                            f"{short_head(current)} に変わっています。別のセッションか手で切り替えられた可能性があります。"
+                            "別のセッションが使っているなら、git worktree add で作業ツリーを分けてそちらで続けてください。"
+                            f"今の HEAD のまま続けてよいと確かめたなら、git switch {short_head(current)} を明示してから実行してください。")}}
+        elif event == "PostToolUse" and (kind != "read" or not seen):
+            # 読むだけのコマンドでは上書きしない（不一致のあとの git status で素通りさせない）。
+            write_state(record, {"head": current})
+    return None
+
+
 def evaluate(payload):
     if payload.get("tool_name") != "Bash":
         return {}
@@ -220,6 +307,14 @@ def evaluate(payload):
     state = state_dir(payload)
     cwd = Path(payload.get("cwd") or os.getcwd())
     parsed = list(commands(command, cwd))
+    if state and event in {"PreToolUse", "PostToolUse"}:
+        try:
+            denial = head_guard(payload, state, parsed, event)
+        except (ValueError, OSError, subprocess.TimeoutExpired):
+            # 取り合いの判定に失敗しても、git clone などの通常の操作は止めない。
+            denial = None
+        if denial:
+            return denial
     creations = []
     approved = bool(parsed)
     for repo, argv in parsed:

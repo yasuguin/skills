@@ -8,7 +8,7 @@
     {
       "name": "safety-guard",
       "source": "./plugins/safety-guard",
-      "description": "Sends dangerous commands (rm -rf, destructive git checkout, deleting branches other than your working branch, and so on) to confirmation, and blocks reading secrets. / 危ないコマンド（rm -rf・破壊的な git checkout・作業ブランチ以外の削除など）を確認に回し、秘密情報の読み出しを止める。"
+      "description": "Sends dangerous commands (rm -rf, destructive git checkout, deleting branches other than your working branch, and so on) to confirmation, blocks reading secrets, and stops a commit when another session switched the branch of a shared working tree. / 危ないコマンド（rm -rf・破壊的な git checkout・作業ブランチ以外の削除など）を確認に回し、秘密情報の読み出しと、共有の作業ツリーで別のセッションがブランチを切り替えたあとの commit を止める。"
     },
     {
       "name": "push-guard",

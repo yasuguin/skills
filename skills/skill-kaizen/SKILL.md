@@ -182,5 +182,5 @@ description: "会話中のユーザーフィードバック、繰り返しの修
 
 名前で呼ぶだけで、本文は写していない。入っていなければ入れる。
 
-- `writing-for-agents`・`domain-modeling`・`retro`([mattpocock/skills](https://github.com/mattpocock/skills)、MIT): `npx skills@latest add mattpocock/skills --skill writing-for-agents --skill domain-modeling --skill retro`
+- `writing-for-agents`・`retro`([mattpocock/skills](https://github.com/mattpocock/skills)、MIT): `npx skills@latest add mattpocock/skills --skill writing-for-agents --skill retro`
 - `skill-creator`([anthropics/skills](https://github.com/anthropics/skills)): `npx skills@latest add anthropics/skills --skill skill-creator`

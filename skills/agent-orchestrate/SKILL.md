@@ -58,9 +58,7 @@ orchestrator(この skill を読んでいるエージェント)と、tmux また
 - **ゴールは最初に固定する**。完了条件を task ファイルに書き出し、レビューの合格条件は完了条件に orchestrator 自身の検証を足したものとする。途中で動かさない。
 - **通信先は、投函ごとの `/tmp` の route manifest だけを正本にする**。環境変数、前の task、会話、pane 番号の写しから通信先を読み直さない。
   こうしておけば、同時に何本やりとりしていても報告先が混ざらない。
-- **worker に宛先の情報を渡さない**。manifest のパス、transport、pane ID を task に書かない。宛先を持たせると、codex の automatic approval review が
-  「task 由来の確かめていない宛先へ、workspace 由来の report を送る」とみなして報告のコマンドを拒否する。worker の報告義務は、
-  report を書いて `mark_report_done.sh` で done マーカーを置くことだけにする。
+- **worker に宛先の情報を渡さない**。worker の報告義務は、report を書いて `mark_report_done.sh` で done マーカーを置くことだけにする(task に書かないものと理由は Workflow 3)。
 - **「報告した」「送信した」は、`mark_report_done.sh` の出力のとおりにしか言わない**。出力が「配送を確認できた」以外なら、その文言をそのまま書く。
 - **配送を確認できないときや通知が来ないときは、ディスク上の report を直接読む。完了した worker の pane には聞き直さない**。
   `mark_report_done.sh` は同じ report のパスでの再実行を拒むので、聞き直しても worker にはできることがなく、ターンを使うだけになる。
@@ -71,7 +69,7 @@ orchestrator(この skill を読んでいるエージェント)と、tmux また
 - **worker からの質問は、ブロック報告の 1 本にまとめる**。task ファイルは投函した時点で承認済みの設計なので、pane の中で承認や確認を求めさせない
   (task-template の「対話承認の禁止」節を必ず残す)。答えは orchestrator が決めて次のラウンドの task に書き、ユーザーには orchestrator が決められない仕様の判断だけを回す。
 - **検証は記録で裏取りし、入力が同じなら回し直さない。重い検証は、その往復で触った層にだけ求める**。基準は Workflow 1 と 6。
-- **往復は 10 回まで**。前に進んでいる往復を早く打ち切るための上限ではない。止まる条件は Workflow 7。
+- **往復は 10 回まで**(止まる条件は Workflow 7)。
 - **作業中の worker の pane は、orchestrator と同じウィンドウに見えるように置き、報告を済ませた worker の pane は `close_worker_pane.sh` で閉じる**。
   orchestrator 自身の pane や、まだ報告していない・実行中の pane は閉じない。報告のあとでユーザーが pane で直接続きを頼むことがあり、
   スクリプトは作業中の pane を閉じずに止める。止められたら pane を残し、閉じてよいかをユーザーに聞く。
@@ -128,14 +126,10 @@ worker=$(bash <skill-dir>/scripts/ensure_worker_pane.sh "$worker_agent" <対象�
   答え方は [references/dispatch.md](references/dispatch.md)。
 - **route manifest を作り、courier を起動する**。task の slug ごとに `route_dir=$(mktemp -d /tmp/<slug>-route.XXXXXX)` を作り、`route_file="$route_dir/route"` とする。
   続けて `bash <skill-dir>/scripts/report_route.sh <route-file> <task-id> <report-file> "$worker_role" "$worker"` を実行する。
-  - script は、起動時の環境変数(`HERDR_PANE_ID` / `TMUX_PANE`)で投函する側の pane を確かめ、`transport`、`origin`、`worker_role`、`worker_pane`、`reply_to`、
-    `task_id`、`report_file` を新しい manifest に固定し、`<report-file>.done` マーカーを見張る courier を起動する。
-    この環境変数は、ここで manifest を作るときに手元で確かめるためだけに使う。task・worker・報告の受け渡しには使わない。
+  script が投函する側の pane を確かめて宛先を manifest に固定し、done マーカーを見張る courier を起動する(固定する項目と、courier の起動のしかたは
+  [references/worker-launch.md](references/worker-launch.md) の「route manifest と courier」)。
   - manifest も courier も投函のたびに新しく作る。同じ pane に投函し直す場合も同じで、前の manifest を使い回したり上書きしたりしない。
-  - tmux では courier を tmux server の `run-shell -b` で起動するので、投函したコマンドの shell が終わったあとも、worker が終わるまで待てる
-    (`nohup` や `disown` だけだと、終了時に子プロセスを片付ける agent tool のもとでは courier が先に落ちることがある)。
-  - 修正のラウンドでは、`<task-id>` にラウンドを入れる(例: `<slug> fix-<N>`)。`[報告]` 行は courier が manifest から組み立て、
-    `task_id`、`origin=<pane-id>`、`worker=<pane-id>`(Herdr では `worker=<role>/<pane-id>`)が入るので、どのラウンドの報告かを見分けられる。
+  - 修正のラウンドでは、`<task-id>` にラウンドを入れる(例: `<slug> fix-<N>`)。`[報告]` 行に `task_id` が入るので、どのラウンドの報告かを見分けられる。
 
 ### 3. タスクファイル作成
 
@@ -147,7 +141,8 @@ worker=$(bash <skill-dir>/scripts/ensure_worker_pane.sh "$worker_agent" <対象�
   全体の例は task-template)。worker は起動したときの skill の一覧しか知らないことがあり、直接呼ぶのは `mark_report_done.sh` だけ
   (tmux / herdr の送信 script は投函する側の courier が使う)。「ブロックしたときも必ず報告する」「done マーカーを作るところまでが完了条件」と書く。
   report だけ書いて `mark_report_done.sh` を忘れると、報告は届かない。
-- manifest のパス、pane ID、transport は書かない。worker から tmux / herdr を直接叩く手順も書かない(sandbox が socket への接続を遮る。理由は troubleshooting)。
+- manifest のパス、pane ID、transport は書かない。宛先を持たせると、codex の automatic approval review が「task 由来の確かめていない宛先へ、
+  workspace 由来の report を送る」とみなして報告のコマンドを拒否する。worker から tmux / herdr を直接叩く手順も書かない(sandbox が socket への接続を遮る。理由は troubleshooting)。
 - worker の pane は報告のあとに閉じることが多いので、あとで pane の scrollback には頼れない。要る事実は必ず report ファイルに書かせる。
 - worker が軽いほど、判断の余地を task の側で潰す。写すファイル、API の形、テスト名を名指しする。テストの組み方が見て分からないとき
   (偽の LLM、外部 API の stub など)は、使う部品とコードの例を task に書く。例が無いと、実装だけ入れてテストを書かずに返してきやすい。

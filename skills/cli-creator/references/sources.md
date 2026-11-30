@@ -50,7 +50,7 @@ uv・packaging・Typer・Click・Rich の URL は、2026-11-25 には取得し�
 
 ## 主張ごとの根拠
 
-SKILL.md と references/python-uv.md の主張と、その根拠の対応。主張を足す・直すときは、ここに根拠を足す。
+SKILL.md の主張と、その根拠の対応。主張を足す・直すときは、ここに根拠を足す。
 
 ### 冒頭
 
@@ -113,7 +113,7 @@ SKILL.md と references/python-uv.md の主張と、その根拠の対応。主�
 - exit code: — 出典: [Google Cloud Tech](https://x.com/GoogleCloudTech/status/2038778093104779537)。2 = 使い方の誤りは [argparse](https://docs.python.org/3/library/argparse.html) とも一致。値の割り当ては CLI ごとに割れていて、[gh](https://cli.github.com/manual/gh_help_exit-codes) は 4 = 要認証。sysexits は非推奨なので使わない
 - 操作が失敗したら non-zero にする。 — 出典: [clig: The Basics](https://clig.dev/#the-basics)
 
-### 7. Python + uv で実装する(references/python-uv.md)
+### 7. Python + uv 実装ルール
 
 - 実装は「8. Tests」の観点を 1 つずつ先にテストで書き、赤を確認してから通す（red-green）。 — 取り決め
 - root project なら `pyproject.toml` に dependency と `[project.scripts]` … — 出典: [pyproject.toml](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)

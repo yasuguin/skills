@@ -79,7 +79,7 @@ uv run "$SKILL/scripts/generate.py" \
 - 色の指定に `no yellow or amber color cast` を足す。GPT Image は既定で暖色にかぶりやすい。
 - 2 回目は、生成画像を入力画像として渡し、上の英文に `remove the warm yellow cast` を足して頼む。
 - この原則と 2 回目の直し方は、worker のタスクファイルへ転記する（worker はこのファイルを読まない前提で書く）。
-- 受け取った写真には、主 session が `uv run "$SKILL/scripts/photo_tone.py" <画像>`（`$SKILL` は SKILL.md の「Gemini の使い方」と同じ） をかけてから置く。
+- 受け取った写真には、主 session が `uv run "$SKILL/scripts/photo_tone.py" <画像>`（`$SKILL` は gmn-backend.md と同じ） をかけてから置く。
 
 ## 生成後の確認
 

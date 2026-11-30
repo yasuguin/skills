@@ -10,7 +10,11 @@ runtime_dir="$test_dir/agent-orchestrate"
 sender_dir="$test_dir/sender"
 origin=""
 worker=""
+# tmux の window は、画面に出ないテスト専用の session に開く。使っている人の session に window を足さない。
+session="agent-orchestrate-test-$$"
+tmux new-session -d -s "$session" -x 200 -y 50
 cleanup() {
+  tmux kill-session -t "$session" 2>/dev/null || true
   [[ -z "$origin" ]] || tmux kill-pane -t "$origin" 2>/dev/null || true
   [[ -z "$worker" ]] || tmux kill-pane -t "$worker" 2>/dev/null || true
   rm -r "$test_dir"
@@ -43,8 +47,8 @@ tmux send-keys -t "$pane" Enter
 EOF
 chmod +x "$runtime_dir"/*.sh "$sender_dir"/*.sh
 
-origin=$(tmux new-window -d -P -F '#{pane_id}' -n courier-retry-origin zsh)
-worker=$(tmux new-window -d -P -F '#{pane_id}' -n courier-retry-worker zsh)
+origin=$(tmux new-window -d -t "$session" -P -F '#{pane_id}' -n courier-retry-origin zsh)
+worker=$(tmux new-window -d -t "$session" -P -F '#{pane_id}' -n courier-retry-worker zsh)
 sleep 1
 
 # 1 回の courier を走らせ、wait_for_report.sh の出力を返す

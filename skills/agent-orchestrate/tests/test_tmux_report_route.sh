@@ -8,7 +8,11 @@ runtime_dir="$test_dir/agent-orchestrate"
 sender_dir="$test_dir/sender"
 origin=""
 worker=""
+# tmux の window は、画面に出ないテスト専用の session に開く。使っている人の session に window を足さない。
+session="agent-orchestrate-test-$$"
+tmux new-session -d -s "$session" -x 200 -y 50
 cleanup() {
+  tmux kill-session -t "$session" 2>/dev/null || true
   [[ -z "$origin" ]] || tmux kill-pane -t "$origin" 2>/dev/null || true
   [[ -z "$worker" ]] || tmux kill-pane -t "$worker" 2>/dev/null || true
   rm -r "$test_dir"
@@ -32,8 +36,8 @@ chmod +x "$runtime_dir"/*.sh "$sender_dir"/*.sh
 report_file="$test_dir/report.md"
 route_file="$test_dir/route"
 received_file="$test_dir/received"
-origin=$(tmux new-window -d -P -F '#{pane_id}' -n agent-orchestrate-origin zsh)
-worker=$(tmux new-window -d -P -F '#{pane_id}' -n agent-orchestrate-worker zsh)
+origin=$(tmux new-window -d -t "$session" -P -F '#{pane_id}' -n agent-orchestrate-origin zsh)
+worker=$(tmux new-window -d -t "$session" -P -F '#{pane_id}' -n agent-orchestrate-worker zsh)
 tmux send-keys -t "$origin" -l -- "stty -echo; IFS= read -r line; stty echo; print -rn -- \$line > '$received_file'; sleep 30"
 tmux send-keys -t "$origin" Enter
 sleep 1

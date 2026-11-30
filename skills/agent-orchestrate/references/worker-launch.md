@@ -46,3 +46,14 @@ echo "reply-to=$self"
   dev サーバーは作業ツリー全体を読むので、別の worker の書きかけのコードで、関係のないところが落ちる。E2E は 1 本ずつ回すか、worktree ごとに E2E のポートも分ける
   (worktree を分けても、Playwright の `reuseExistingServer` が固定のポートを取り合い、他の worktree のサーバーに当たる)。
   ポートやローカルの DB がぶつかる repo では task に注意を書き、ぶつかる検証は orchestrator 側でまとめて回す。
+
+## route manifest と courier
+
+SKILL.md の Workflow 2 の「route manifest を作り、courier を起動する」の中身。報告が届かないときの切り分けで読む。
+
+- `report_route.sh` は、起動時の環境変数(`HERDR_PANE_ID` / `TMUX_PANE`)で投函する側の pane を確かめ、`transport`、`origin`、`worker_role`、
+  `worker_pane`、`reply_to`、`task_id`、`report_file` を新しい manifest に固定し、`<report-file>.done` マーカーを見張る courier を起動する。
+  この環境変数は、ここで manifest を作るときに手元で確かめるためだけに使う。task・worker・報告の受け渡しには使わない。
+- tmux では courier を tmux server の `run-shell -b` で起動するので、投函したコマンドの shell が終わったあとも、worker が終わるまで待てる
+  (`nohup` や `disown` だけだと、終了時に子プロセスを片付ける agent tool のもとでは courier が先に落ちることがある)。
+- `[報告]` 行は courier が manifest から組み立て、`task_id`、`origin=<pane-id>`、`worker=<pane-id>`(Herdr では `worker=<role>/<pane-id>`)が入る。

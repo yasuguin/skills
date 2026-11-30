@@ -72,8 +72,9 @@ orchestrator(この skill を読んでいるエージェント)と、tmux また
   (task-template の「対話承認の禁止」節を必ず残す)。答えは orchestrator が決めて次のラウンドの task に書き、ユーザーには orchestrator が決められない仕様の判断だけを回す。
 - **検証は記録で裏取りし、入力が同じなら回し直さない。重い検証は、その往復で触った層にだけ求める**。基準は Workflow 1 と 6。
 - **往復は 10 回まで**。前に進んでいる往復を早く打ち切るための上限ではない。止まる条件は Workflow 7。
-- **作業中の worker の pane は、orchestrator と同じウィンドウに見えるように置き、報告を済ませた worker の pane は閉じる**。
-  orchestrator 自身の pane や、まだ報告していない・実行中の pane は閉じない。
+- **作業中の worker の pane は、orchestrator と同じウィンドウに見えるように置き、報告を済ませた worker の pane は `close_worker_pane.sh` で閉じる**。
+  orchestrator 自身の pane や、まだ報告していない・実行中の pane は閉じない。報告のあとでユーザーが pane で直接続きを頼むことがあり、
+  スクリプトは作業中の pane を閉じずに止める。止められたら pane を残し、閉じてよいかをユーザーに聞く。
 
 ## Workflow
 
@@ -147,7 +148,7 @@ worker=$(bash <skill-dir>/scripts/ensure_worker_pane.sh "$worker_agent" <対象�
   (tmux / herdr の送信 script は投函する側の courier が使う)。「ブロックしたときも必ず報告する」「done マーカーを作るところまでが完了条件」と書く。
   report だけ書いて `mark_report_done.sh` を忘れると、報告は届かない。
 - manifest のパス、pane ID、transport は書かない。worker から tmux / herdr を直接叩く手順も書かない(sandbox が socket への接続を遮る。理由は troubleshooting)。
-- worker の pane は報告のあとに閉じるので、あとで pane の scrollback には頼れない。要る事実は必ず report ファイルに書かせる。
+- worker の pane は報告のあとに閉じることが多いので、あとで pane の scrollback には頼れない。要る事実は必ず report ファイルに書かせる。
 - worker が軽いほど、判断の余地を task の側で潰す。写すファイル、API の形、テスト名を名指しする。テストの組み方が見て分からないとき
   (偽の LLM、外部 API の stub など)は、使う部品とコードの例を task に書く。例が無いと、実装だけ入れてテストを書かずに返してきやすい。
 - worker の sandbox からは届かない下準備は、投函の前に orchestrator が済ませる。依存の install(registry との通信、pnpm の

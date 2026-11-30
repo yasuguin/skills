@@ -12,14 +12,15 @@ SKILL.md の Workflow 6 の詳細。報告と投函の照合、worker の pane �
     (`undeliverable`・`unconfirmed`・`pending`)なら `[報告]` は届いていないので、ユーザーへの報告に「この worker の `[報告]` は配送できなかった」と書く。
   - Workflow 5 のディスク上の確認で気づいた場合: `$worker` をそのまま使って閉じてよい。閉じても作業ツリーの diff は残るので、続くレビューの手順を必ずやり切る。
 
+- 閉じるのは `close_worker_pane.sh` だけにする。`tmux kill-pane` や `herdr pane close` を直接打たない。
+  報告のあとでユーザーが worker の pane で直接続きを頼み、worker がそれを作業していることがある(2026-12-01、画像の第二案を描いている最中の codex を閉じて作業ごと消した)。
+  スクリプトは作業中の pane(Herdr は `agent_status=working`、tmux は画面の `Working`・`esc to interrupt` など)を閉じずに終了コード 1 で止める。
+  止められたら pane を残し、ユーザーに「worker が作業中なので残した」と伝える。閉じるのはユーザーが閉じてよいと言ってから。
+
 ```sh
 reported_worker='<[報告] 行の worker=<worker-role>/wN:pN または worker=%NN から pane ID を転記>'
 worker="${worker:-$reported_worker}"
-if [[ "${HERDR_ENV:-}" == "1" && -n "${HERDR_PANE_ID:-}" ]]; then
-  [[ "$worker" != "$HERDR_PANE_ID" ]] && herdr pane close "$worker"
-elif [[ -n "${worker:-}" && "$worker" != "${TMUX_PANE:-}" ]]; then
-  tmux kill-pane -t "$worker" || true
-fi
+bash <skill-dir>/scripts/close_worker_pane.sh "$worker"   # 0 閉じた / 1 作業中なので残した / 2 自分の pane
 ```
 
 ## 証拠を退避する

@@ -14,18 +14,18 @@ grilling のラウンドで、案を画面に出してクリックで選んで�
 ## 起動と状態
 
 ```bash
-bash scripts/start.sh --project-dir /path/to/project
+bash scripts/start.sh
 # {"type":"server-started","pid":…,"port":52341,"url":"http://127.0.0.1:52341/?key=…",
 #  "screen_dir":"…/.grill-visual/<id>/content","state_dir":"…/.grill-visual/<id>/state"}
 ```
 
-- `--project-dir` を付けると `.grill-visual/` にセッションを置き、停止後も画面が残る。付けなければ OS の一時ディレクトリで、停止すると消える。`.grill-visual/` は対象リポジトリの `.gitignore` に入れる。
-- サーバーはブラウザを開かない。最初の画面を書いたら `open-url <url>` で渡す(開けなければクリップボード、それも無理なら URL を出す)。
+- 既定では OS の一時ディレクトリにセッションを置き、停止すると消える。ユーザーが画面を残したいと言ったときだけ `--project-dir <repo root>` を付ける(`.grill-visual/` に置かれ、停止後も残る。`.grill-visual/` は対象リポジトリの `.gitignore` に入れる)。
+- サーバーはブラウザを開かない。最初の画面を書いたら `bash scripts/open.sh <url>` で開く(開く道具が無ければ URL を出す)。
 - URL の `?key=` は認証の鍵。削らずに丸ごと渡す。初回に開くとブラウザの cookie に移り、以後の更新や `/files/` は鍵なしで通る。
 - サーバーは `127.0.0.1` だけで待ち受け、外のホストへは何も送らない。URL が別の端末から開けないのは仕様。
 - 裏で動くプロセスを回収する環境では `--foreground` を付け、呼び出し側のバックグラウンド実行に載せる。
 - 起動に失敗すると `{"error": "…"}` を返す。書かれたログ(`state_dir/server.log`)を読んで原因を直す。
-- 生きているかは `state_dir/server-info` があり `state_dir/server-stopped` が無いことで分かる。操作が無いまま 4 時間(`--idle-minutes` で変更)、または起動元のプロセスが消えると自動で止まり、止まった理由は `server-stopped` に残る。止まっていたら同じ `--project-dir` で起動し直し、新しい URL を渡す。
+- 生きているかは `state_dir/server-info` があり `state_dir/server-stopped` が無いことで分かる。操作が無いまま 4 時間(`--idle-minutes` で変更)、または起動元のプロセスが消えると自動で止まり、止まった理由は `server-stopped` に残る。止まっていたら同じ引数で起動し直し、新しい URL を渡す。
 
 ## ループ
 

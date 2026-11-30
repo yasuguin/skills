@@ -3,7 +3,7 @@
 // クリックなどのイベント(POST)、frame が組み立てた指示文(POST)。
 //
 // 設定は環境変数で受ける。起動・停止は start.sh / stop.sh が包む。
-// ブラウザは開かない。URL はエージェントが open-url で渡す(開き方の正本を open-url の 1 か所にする)。
+// ブラウザは開かない。URL はエージェントが scripts/open.sh で開く(開き方の正本を open.sh の 1 か所にする)。
 //   GRILL_VISUAL_DIR          セッションのディレクトリ(必須。中に content/ と state/ を作る)
 //   GRILL_VISUAL_OWNER_PID    この pid が消えたら止まる(任意)
 //   GRILL_VISUAL_IDLE_MINUTES 何も操作がなければ止まるまでの分(既定 240)

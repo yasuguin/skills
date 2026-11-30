@@ -1,6 +1,6 @@
 ---
 name: agent-orchestrate
-description: "tmux または Herdr の pane で動く worker(codex / claude / pi)へ実装・調査・検証を任せ、完了報告のレビューと再依頼を繰り返してゴールまで進めるときに使う。「オーケストレーションモードで」と明示されたら、以降のセッションでは通常のタスクを毎回 worker へ任せるモードに入る。in-process の subagent(Agent tool など)とは別物。pane へ 1 行を送るだけ・時刻を指定して送るのは pane-send。"
+description: "tmux または Herdr の pane で動く worker(codex / claude / pi)へ実装・調査・検証を任せ、完了報告のレビューと再依頼を繰り返してゴールまで進めるときに使う。「オーケストレーションモードで」と明示されたら、以降のセッションでは通常のタスクを毎回 worker へ任せるモードに入る。in-process の subagent(Agent tool など)とは別物。pane へ 1 行を送るだけ・時刻を指定して送るのは tmux-messenger。"
 ---
 
 # agent-orchestrate
@@ -8,10 +8,10 @@ description: "tmux または Herdr の pane で動く worker(codex / claude / pi
 ## 用途ごとの入口
 
 - worker に実装を任せ、レビューと再依頼を繰り返す: このファイルを通して読み、各段で指した references をその段に入るときに読む。
-- pane へ 1 行を送るだけ・決まった時刻に送る: この skill ではなく pane-send skill を使う。
+- pane へ 1 行を送るだけ・決まった時刻に送る: この skill ではなく tmux-messenger skill を使う。
 - 報告が届かない、worker が止まった・起動しない: [references/troubleshooting.md](references/troubleshooting.md) を読む。
 
-`<skill-dir>` は、この skill(SKILL.md のあるディレクトリ)の絶対パスを指す。送信スクリプトは、隣に入れた pane-send skill の `scripts/` にある
+`<skill-dir>` は、この skill(SKILL.md のあるディレクトリ)の絶対パスを指す。送信スクリプトは、隣に入れた tmux-messenger skill の `scripts/` にある
 (courier はそこを呼ぶ。無ければ courier がエラーで止まる)。
 
 ## GOAL
@@ -157,7 +157,7 @@ worker=$(bash <skill-dir>/scripts/ensure_worker_pane.sh "$worker_agent" <対象�
 ### 4. 投函
 
 - `bash <skill-dir>/scripts/dispatch_task.sh "$worker" '<1 行のメッセージ>'` で、worker の pane へ 1 行のメッセージを投函する
-  (送るのは pane-send の送信スクリプト。dispatch_task.sh は送る前後の確認を持つ)。
+  (送るのは tmux-messenger の送信スクリプト。dispatch_task.sh は送る前後の確認を持つ)。
 
 ```
 /tmp/<slug>-task.md を読んで、その指示どおり作業してください。完了・ブロック時の報告手順もそのファイルにあります。

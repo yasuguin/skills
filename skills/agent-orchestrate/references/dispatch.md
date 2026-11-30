@@ -1,7 +1,7 @@
 # 投函の前後の確認(詳細)
 
 SKILL.md の Workflow 2 の末尾と Workflow 4 の詳細。投函の前後の確認(dispatch_task.sh)、初回起動の信頼ダイアログ、
-バックグラウンドの完了通知を持つ。送ること自体は pane-send skill が正本。
+バックグラウンドの完了通知を持つ。送ること自体は tmux-messenger skill が正本。
 `<skill-dir>` は、この skill(SKILL.md のあるディレクトリ)の絶対パスを指す。
 
 ## 投函の前後の確認はスクリプトが行う
@@ -12,7 +12,7 @@ SKILL.md の Workflow 2 の末尾と Workflow 4 の詳細。投函の前後の�
   起動バナーの間に送ると本文が丸ごと飲まれるため。`ensure_worker_pane.sh` の準備完了の確認だけでは足りない(1 回の capture では、出たばかりのバナーを見逃す)。
 - 送ったあと、実行中の表示(`Working`・`esc to interrupt`)が出るのを待つ。出なければ 1 回だけ立て直す。画面に本文が残っていれば Enter だけを、
   消えていれば本文を送り直す(入力欄に本文が残っているのに本文を送ると、同じ task を二重に投函する)。
-- Herdr では pane-send の `herdr_send.sh` に任せる。着弾と、`idle` だった agent が `working` に変わったことを確かめ、Enter だけを 1 回送り直す。
+- Herdr では tmux-messenger の `herdr_send.sh` に任せる。着弾と、`idle` だった agent が `working` に変わったことを確かめ、Enter だけを 1 回送り直す。
 - 終了コード 1 は投函を確かめられなかったこと、3 は信頼の確認ダイアログが出ていること(下の節のとおり人が答える)。
   入力欄や実行中の表示が agent の更新で変わったら、`AGENT_ORCHESTRATE_PROMPT_RE`・`AGENT_ORCHESTRATE_RUNNING_RE` で差し替えてから、スクリプトの既定値を直す。
 

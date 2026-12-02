@@ -119,7 +119,8 @@ description: "会話中のユーザーフィードバック、繰り返しの修
 - goal: 改善の内容を skill に落とし込む
 - rules:
   - 文書の書き方(何を書き、何を削るか)は `writing-for-agents` に従う
-  - 文書に Python を実行する検証・補助のコマンドを書くときは、ユーザーや repo の指示が無い限り `uv run --no-project python ...` で書く
+  - 文書に Python を実行する検証・補助のコマンドを書くときは、ユーザーや repo の指示が無い限り `uv run --no-project <script.py>`(モジュールは `uv run --no-project -m <module>`)で書く。
+    `uv run` と script の間に `python` を挟むと、python を uv の後ろに隠すだけになるので挟まない。依存が要るなら script に PEP 723 で書く
     (`python3 ...` を既定の例にしない)
   - SKILL.md の本文は 500 行以内を目安にし、超えるなら `references/` に分ける。ただし外部の skill(hono など)は、upstream に追従しやすいよう分けない
   - 実害のある見逃しや手戻りを一般化するときは、対象の skill の evals と references に入れる(skill-kaizen 自身ではなく、該当の skill に積む)
@@ -157,7 +158,7 @@ description: "会話中のユーザーフィードバック、繰り返しの修
   - frontmatter を更新したら、YAML として読めることを確かめる
   - 見出し・決まった言い回し・マーカーの文字列を書き換えたら、scripts / hooks / evals がその文字列を照合していないかを grep で確かめる。
     書き換えの前と後で、コードブロックとインラインコードを抜き出して比べると、意図しない変更を機械で見つけられる
-  - Python の script を足した・直したら `uv run --no-project python -m py_compile <file...>` を実行する
+  - Python の script を足した・直したら `uv run --no-project -m py_compile <file...>` を実行する
   - `git diff --check` を実行する
   - 配備先へ反映する仕組みがあるなら、差分を確かめて要る path だけを反映し、反映後に配備先を確かめ直す
 

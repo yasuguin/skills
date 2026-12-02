@@ -29,36 +29,36 @@ description: "仕様書・spec docs を正本にせず、コード・テスト�
 
 自分たちのコードの理由は、コメントではなくコミット本文に書く。コメントはコードとは別に古くなるが、読み手は正しいものとして読む。理由を知らずに変更して壊す危険は、2 段階で防ぐ。
 
-1. 守らせたい意図は test・型・lint に落とす。知らずに変えても red になる
+1. 守らせたい意図は、構造・型・lint・test の順に、最も上の段階で止める。知らずに変更しても、書けないか red になる
 2. 意外に見えるコードを変える前に、その関数の履歴の本文を読む（Workflow 2）
 
 issue / PR にしかない Why は、remote が変わると消える。main に残るコミットの本文は、issue / PR を開かなくても読めるように書く（squash merge なら squash コミット、merge commit ならブランチ上の各コミット）。`Closes #12` や `Merge pull request #12` だけの本文は、Why が remote にしかない状態である。issue / PR 番号は補助の参照として添える。PR レビューで出た Why not は最も失われやすいため、テストに落とせるものはテストへ、残りはコミット本文へ移す。
 
 ## Truth Hierarchy
 
-矛盾した場合は、上から順に正本とする。コミットメッセージと issue / PR は履歴であり正本ではないため、ここには含めない。
+正本はこの 3 つだけで、矛盾した場合は上から順に正とする。
 
 1. source code
 2. tests
 3. types / schemas / public interfaces
-4. コメント（Workflow 1 のコメントの区分）
-5. README / docs / spec docs
 
 source code と tests の食い違いは、順位だけで解決しない。テストは意図した振る舞いを表すため、食い違いは不具合の兆候として扱い、どちらが意図どおりかを確かめてから修正する。
 
 docs は無価値ではない。ただし、コードとテストに追従して更新し続ける「正本の複製」にはしない。
 
-`GLOSSARY.md`（用語集）と `docs/adr/`（ADR）は 5 の docs に属するが、「正本の複製」ではない。用語集はコードのシンボル名から復元できない意味の境界を、ADR はコードに現れない判断の理由を持つ。小さいため、追従コストが低い。コードが ADR の判断から離れた場合は、新しい判断の ADR を書いて旧 ADR を削除するため、追従して更新する義務も発生しない。書き方は `domain-modeling` skill の `GLOSSARY-FORMAT.md` / `ADR-FORMAT.md` が正本である。
+コメント（Workflow 1 のコメントの区分）、README などの利用者向け docs、`GLOSSARY.md`、ADR は正本ではない。コードで表せない外部の事情・語彙・判断を補う媒体であり、コードと食い違った場合はコードに合わせて直す。spec docs は一時的なもの（「Temporary Design and Planning Docs」）。コミットメッセージと issue / PR は履歴。
+
+`GLOSSARY.md`（用語集）と `docs/adr/`（ADR）は「正本の複製」ではない。用語集はコードのシンボル名から復元できない意味の境界を、ADR はコードに現れない判断の理由を持つ。小さいため、追従コストが低い。コードが ADR の判断から外れた場合は、新しい判断の ADR を作成して旧 ADR を削除するため、追従して更新する義務も発生しない。書き方は `domain-modeling` skill の `GLOSSARY-FORMAT.md` / `ADR-FORMAT.md` が正本である。
 
 ## Core Rules
 
 - 振る舞いは、public interface 経由の test に落とし込む。
 - domain rule、入力制約、永続化 schema、API contract は、型・schema・validator・contract test に落とし込む。許可値やデフォルトは既存の定数・型から導出し、二重定義しない。
-- 守らせたい意図は test・型・lint に落とし込み、落とし込めない理由と変更の経緯はコミット本文に書く。コメントは Workflow 1 のコメントの区分だけに使う。
+- 守らせたい意図は構造・型・lint・test の順に落とし込み、落とし込めない理由と変更の経緯はコミット本文に書く。構造・型・lint・test で止められるようになったルールは、AGENTS.md・ADR・docs の文章から削除する。コメントは Workflow 1 のコメントの区分にだけ使う。
 - すべての媒体を日本語で書く。対象はコメント、テスト名（`describe` / `it` の文字列）、コミットメッセージ、issue、PR、ADR、GLOSSARY.md とする。技術識別子・コード内シンボル・URL はそのまま残す。例外は、既存の英語コードベースとの整合、言語仕様上の識別子、ユーザーによる明示的な指定の 3 つとする。
 - 仕様書を書く前に、その情報を test / type / commit のどこに置けるかを先に判断する。
 - docs を作る場合も、正本ではなく、入口・索引・外部契約・利用者向け説明として書く。repo に残してよいのは、コード・テスト・型・Workflow 1 のコメント、`GLOSSARY.md`、ADR、README などの利用者向け文書だけとする。
-- AI に読ませる前提の独立したドキュメントは増やさない（確率的に読み落とされるため）。AI に確実に届けたい情報ほど、test / type / lint に置く。
+- AI に読ませることを前提とした独立したドキュメントは増やさない（確率的に読み落とされるため）。AI に確実に伝えたい情報ほど、構造・型・lint・test に置く。
 
 ## Temporary Design and Planning Docs
 
@@ -87,7 +87,11 @@ spec・plan・ticket・設計メモ・調査メモ・進捗・migration log は�
 
 - **実行可能な振る舞い**: test に置く
 - **データ形状 / domain rule / 外部 contract**: type、schema、validator、contract test に置く
-- **守らせたい制約**（「消すな」「この順でないと壊れる」「文言を変えるな」）: test・型・lint・CI check に落とす。テスト名か lint のエラー文で理由を示す
+- **守らせたい制約**（「消すな」「この順でないと壊れる」「文言を変えるな」）: 次の順に、最も上の段階で止める（[pstack](https://github.com/cursor/plugins/tree/main/pstack) の `/correct` の順）
+  1. 構造: 状態の持ち主を 1 つにし、方法を 1 通りにする。誤った import や呼び出しが通らない形にする。手動で同期している一覧は 1 つの正本にする
+  2. 型: 誤った状態を書けなくする
+  3. lint・CI check: 型で止められないものを止める。エラーメッセージで、代わりに使うファイル・型・関数を示す
+  4. test: 振る舞いが壊れた場合に red になる。テスト名で理由を示す
 - **自分たちのコードの意外さ**: 名前・型・関数の抽出・構造によって、説明が不要な形にする
 - **なぜその実装か / なぜ別のやり方をしないか / なぜ今この変更をしたか**: コミットメッセージの本文に置く。変更のきっかけ、以前の実装から変えた理由、見送った選択肢、障害由来の制約、自分たちで決めた数値（timeout・retry・batch サイズ）の根拠を書く。将来この関数を変更するエージェントが `git log -L` と `git log --grep=<関数名>` で読むため、関数名を入れ、diff を開かなくても分かる文章にする
 - **コメント**: 次の 4 つだけとする。これがコメントの基準の正本であり、Workflow 4 と [references/comment-sweep.md](references/comment-sweep.md) の振り分けもこれに従う
@@ -99,12 +103,12 @@ spec・plan・ticket・設計メモ・調査メモ・進捗・migration log は�
 - **コードから復元できない大きな背景**: README などの利用者向け文書に置く。外部 schema 契約（DB field 一覧、API payload）、アーキテクチャ全体像、運用情報（認証の使い分け、env var、deploy 経路）のように「他チームに渡す情報」や「コードから復元できない外部運用」を対象とする。設計メモや release sign-off の記録は一時的なものなので置かない
 - **ADR（最後の手段）**: 次のすべてを満たす判断だけは、その場で書かずにユーザーへ ADR として提案する。了承されたら `docs/adr/NNNN-slug.md` に 1〜3 文で記載する。書式と、判断が変わったときに旧 ADR を消す手順は `domain-modeling` の [ADR-FORMAT.md](https://github.com/mattpocock/skills) を参照する
   - 覆しにくく、文脈なしでは意外であり、実際にトレードオフがあった（`domain-modeling` の 3 条件）
-  - test・型・lint で守れない
+  - 構造・型・lint・test で守れない
   - 1 つのコミット本文では足りない（複数の変更にまたがる、またはコードの外の制約）
 - **ドメイン用語の定義**: `GLOSSARY.md`（glossary）に置く。コードのシンボル名から復元できない意味の境界や avoid リストはここに集約し、実装詳細は書かない。書式は `domain-modeling` の [GLOSSARY-FORMAT.md](https://github.com/mattpocock/skills) を参照する
 - **一時的な合意や作業計画**: spec / ticket / 設計メモは一時的なものとする。扱いは「Temporary Design and Planning Docs」に従う
 
-分類できない場合は、test → 型 / lint → 構造 → コミット本文の順に検討する。
+分類できない場合は、構造 → 型 → lint → test → コミット本文 → 文書（ADR は最後の手段）の順に検討する。
 
 ### 2. 実装は小さな behavior slice で進める
 

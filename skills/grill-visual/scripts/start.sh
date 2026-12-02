@@ -30,8 +30,9 @@ if [ -n "$project_dir" ]; then
   base="$(cd "$project_dir" && pwd)/.grill-visual"
   session="$base/$$-$(date +%s)"
 else
-  session="${TMPDIR:-/tmp}/grill-visual-$$-$(date +%s)"
-  session="${session//\/\//\/}"
+  # macOS の TMPDIR は末尾が / なので落としてからつなぐ（bash 3.2 の `${v//\/\//\/}` は置換後に \ を残すので使わない）
+  tmp="${TMPDIR:-/tmp}"
+  session="${tmp%/}/grill-visual-$$-$(date +%s)"
 fi
 mkdir -p "$session/state" "$session/content" || fail "セッションの場所を作れません: $session"
 log="$session/state/server.log"

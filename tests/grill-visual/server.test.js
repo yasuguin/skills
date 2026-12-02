@@ -217,4 +217,18 @@ describe('起動・停止スクリプト', () => {
     expect(bad.exitCode).toBe(1);
     expect(JSON.parse(bad.stdout.toString()).error).toContain('存在しません');
   });
+
+  // macOS の TMPDIR は末尾が / で、標準の bash 3.2 は `${v//\/\//\/}` の置換に `\` を残す。
+  // 返した screen_dir と実際に作った場所がずれ、書いた画面が出なかった
+  test('TMPDIR の末尾に / があっても、返した screen_dir に画面を置ける', async () => {
+    const base = path.join(tmp, 'slash');
+    fs.mkdirSync(base);
+    const r = Bun.spawnSync(['/bin/bash', path.join(scripts, 'start.sh')], {
+      env: { ...process.env, TMPDIR: `${base}/` },
+    });
+    const started = JSON.parse(r.stdout.toString());
+    expect(started.screen_dir.startsWith(path.join(base, 'grill-visual-'))).toBe(true);
+    expect(fs.existsSync(started.screen_dir)).toBe(true);
+    Bun.spawnSync(['bash', path.join(scripts, 'stop.sh'), path.dirname(started.state_dir)]);
+  });
 });

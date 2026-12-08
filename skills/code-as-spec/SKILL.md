@@ -1,18 +1,11 @@
 ---
 name: code-as-spec
-description: "仕様書・spec docs を正本にせず、コード・テスト・型を正本にし、理由はコミット本文に置いてコメントを最小にして開発したいときに使う。SDD / spec-first を避け、小さな red-green-refactor と振る舞い重視(Gherkin は使わない)で仕様を保持する。spec docs の追従コストをなくしたい、テストを仕様にしたい、といった方針の相談も対象。既存コメントを減らす整理、issue / PR の内容をコミットへ残す判断にも使う。"
+description: "情報をコード・テスト・型・コミット本文・用語集・ADR・利用者向け文書のどこに置くかを決める。spec docs を正本にせず、spec・ticket を一時物として片付けるときにも使う。コメントを書くか迷ったとき、既存コメントを減らすとき、issue / PR の内容をコミットへ残すとき、docs を頼まれたときが対象。"
 ---
 
 # code-as-spec
 
-コード、テスト、型を正本として扱うための document skill。理由はコミット本文に置き、コメントは外部の事情だけに絞る。
-
-## Positioning
-
-- **普通の SDD ではない。** 仕様書を正本にして実装を追従させる運用はとらない。spec は一時的なものとして扱う（下の「Temporary Design and Planning Docs」）。
-- **厳密には BDD ではない。** BDD のように振る舞いを重視するが、Gherkin、Given/When/Then、専用の feature file、ステークホルダー承認フローは必須としない。
-- **TDD に近い。** 変更リスクのある実装では、期待する振る舞いを小さなテストで先に固定し、red-green-refactor で進める。
-- **code-as-spec の運用形。** 生きている仕様は、実行されるテスト、コンパイルされる型、実際に読まれるコードに置く。
+「この情報をどこに置くか」という 1 つの問いに答える。正本はコード・テスト・型とし、ほかの媒体はそれらで表せないものだけを持つ。
 
 ## Roles
 
@@ -22,17 +15,10 @@ description: "仕様書・spec docs を正本にせず、コード・テスト�
 - **テスト**: What（public interface から観測できる振る舞い）と、守らせたい制約
 - **型 / schema / lint**: 破れない制約（domain rule、入力制約、外部 contract）
 - **コメント**: 自分たちでは変えられない外部の事情、公開 API の契約、ツールが読む印（範囲は Workflow 1）
-- **コミットメッセージ**: Why / Why not。diff と一緒に固定されるため、古くならない
+- **コミットメッセージ**: Why / Why not（`principle-keep-why-in-history`）
 - **ADR**: 最後の手段。上のどれにも収まらない判断
 - **GLOSSARY.md**: 語彙
 - **issue / PR**: 作業中の議論・合意・レビューの場。remote にしか残らないため、remote を移行すると失われる。便利なので使うが、保管性は repo 内の媒体より低い
-
-自分たちのコードの理由は、コメントではなくコミット本文に書く。コメントはコードとは別に古くなるが、読み手は正しいものとして読む。理由を知らずに変更して壊す危険は、2 段階で防ぐ。
-
-1. 守らせたい意図は、構造・型・lint・test の順に、最も上の段階で止める。知らずに変更しても、書けないか red になる
-2. 意外に見えるコードを変える前に、その関数の履歴の本文を読む（Workflow 2）
-
-issue / PR にしかない Why は、remote が変わると消える。main に残るコミットの本文は、issue / PR を開かなくても読めるように書く（squash merge なら squash コミット、merge commit ならブランチ上の各コミット）。`Closes #12` や `Merge pull request #12` だけの本文は、Why が remote にしかない状態である。issue / PR 番号は補助の参照として添える。PR レビューで出た Why not は最も失われやすいため、テストに落とせるものはテストへ、残りはコミット本文へ移す。
 
 ## Truth Hierarchy
 
@@ -52,13 +38,10 @@ docs は無価値ではない。ただし、コードとテストに追従して
 
 ## Core Rules
 
-- 振る舞いは、public interface 経由の test に落とし込む。
-- domain rule、入力制約、永続化 schema、API contract は、型・schema・validator・contract test に落とし込む。許可値やデフォルトは既存の定数・型から導出し、二重定義しない。
-- 守らせたい意図は構造・型・lint・test の順に落とし込み、落とし込めない理由と変更の経緯はコミット本文に書く。構造・型・lint・test で止められるようになったルールは、AGENTS.md・ADR・docs の文章から削除する。コメントは Workflow 1 のコメントの区分にだけ使う。
+- 仕様書や docs を書く前に、その情報をテスト・型・コミット本文のどこに置けるかを決める。
+- 許可値やデフォルトは既存の定数・型から導出する（`principle-single-source-of-truth`）。
 - すべての媒体を日本語で書く。対象はコメント、テスト名（`describe` / `it` の文字列）、コミットメッセージ、issue、PR、ADR、GLOSSARY.md とする。技術識別子・コード内シンボル・URL はそのまま残す。例外は、既存の英語コードベースとの整合、言語仕様上の識別子、ユーザーによる明示的な指定の 3 つとする。
-- 仕様書を書く前に、その情報を test / type / commit のどこに置けるかを先に判断する。
-- docs を作る場合も、正本ではなく、入口・索引・外部契約・利用者向け説明として書く。repo に残してよいのは、コード・テスト・型・Workflow 1 のコメント、`GLOSSARY.md`、ADR、README などの利用者向け文書だけとする。
-- AI に読ませることを前提とした独立したドキュメントは増やさない（確率的に読み落とされるため）。AI に確実に伝えたい情報ほど、構造・型・lint・test に置く。
+- repo に残してよい文書は、`GLOSSARY.md`、ADR、README などの利用者向け文書だけとする。AI に読ませるための独立した文書は、確率的に読み落とされるので増やさない。
 
 ## Temporary Design and Planning Docs
 
@@ -87,13 +70,9 @@ spec・plan・ticket・設計メモ・調査メモ・進捗・migration log は�
 
 - **実行可能な振る舞い**: test に置く
 - **データ形状 / domain rule / 外部 contract**: type、schema、validator、contract test に置く
-- **守らせたい制約**（「消すな」「この順でないと壊れる」「文言を変えるな」）: 次の順に、最も上の段階で止める（[pstack](https://github.com/cursor/plugins/tree/main/pstack) の `/correct` の順）
-  1. 構造: 状態の持ち主を 1 つにし、方法を 1 通りにする。誤った import や呼び出しが通らない形にする。手動で同期している一覧は 1 つの正本にする
-  2. 型: 誤った状態を書けなくする
-  3. lint・CI check: 型で止められないものを止める。エラーメッセージで、代わりに使うファイル・型・関数を示す
-  4. test: 振る舞いが壊れた場合に red になる。テスト名で理由を示す
+- **守らせたい制約**（「消すな」「この順でないと壊れる」「文言を変えるな」）: 構造 → 型 → lint・CI check → test の順に、最も上の段階で止める。段ごとのやり方は `correct`
 - **自分たちのコードの意外さ**: 名前・型・関数の抽出・構造によって、説明が不要な形にする
-- **なぜその実装か / なぜ別のやり方をしないか / なぜ今この変更をしたか**: コミットメッセージの本文に置く。変更のきっかけ、以前の実装から変えた理由、見送った選択肢、障害由来の制約、自分たちで決めた数値（timeout・retry・batch サイズ）の根拠を書く。将来この関数を変更するエージェントが `git log -L` と `git log --grep=<関数名>` で読むため、関数名を入れ、diff を開かなくても分かる文章にする
+- **なぜその実装か / なぜ別のやり方をしないか / なぜ今この変更をしたか**: コミットメッセージの本文に置く。書き方と読み方は `principle-keep-why-in-history`
 - **コメント**: 次の 4 つだけとする。これがコメントの基準の正本であり、Workflow 4 と [references/comment-sweep.md](references/comment-sweep.md) の振り分けもこれに従う
   - 自分たちでは変えられない外部の事情: 依存ライブラリ・プラットフォーム・vendor・プロトコル・外部 API の罠と、それに強いられた挙動。直下のコードからも、grep で 1 回たどれる範囲（呼び出し側・呼び出し先・型・テスト）からも復元できない理由だけを、現在形の 1〜2 行で書く。外部仕様の公開ページの URL は添えてよい
   - 公開 API の契約を書く doc コメント。コピーして配る部品やテンプレートの冒頭コメントもここに含める（コピー先では元の履歴を読めないため）。ただし、テストや lint で守れる規約は先にそちらへ移し、コメントは最後の砦にする
@@ -110,21 +89,9 @@ spec・plan・ticket・設計メモ・調査メモ・進捗・migration log は�
 
 分類できない場合は、構造 → 型 → lint → test → コミット本文 → 文書（ADR は最後の手段）の順に検討する。
 
-### 2. 実装は小さな behavior slice で進める
+### 2. 変更の前に履歴と用語を読む
 
-着手前に対象領域の `GLOSSARY.md` と `docs/adr/` を読み、テスト名・型名・関数名の語彙を用語集に合わせる。既存 ADR と矛盾する変更は提案しない。
-
-意外に見えるコード（一見足りない処理、根拠の書かれていない数値、不自然な順序）を変更する前に、その関数の変更履歴の本文を `git log -L :<関数名>:<file>` で読む。関数の外であれば、前後を含めた行範囲を `-L <開始>,<終了>:<file>` で読む。あわせて `git log --grep=<関数名>` で、その関数に触れずに理由を書いた commit（消した spec の全文、コメントを消した commit）も読む。`-L` が拾うのは範囲内を変更した commit だけで、宣言の直上のコメントを消した commit は `--grep` でしか拾えない。`git blame` ではどちらも拾わない。
-
-新しい振る舞いは、ユーザー価値または外部から観測できる単位で区切る。
-
-1. 期待する振る舞いを 1 つ選ぶ
-2. 失敗する test を書く
-3. 最小限の実装で通す
-4. 重複や読みにくさを refactor する。意外さは名前と構造で解消する
-5. 守らせたい理由は 2 のテストに含め、残りの理由と変更の経緯はコミットメッセージの本文に書く
-
-実装詳細に依存した test ではなく、振る舞い、contract、回帰リスクを守る test を優先する。
+着手前に対象領域の `GLOSSARY.md` と `docs/adr/` を読み、テスト名・型名・関数名の語彙を用語集に合わせる。既存の ADR と矛盾する変更は提案しない。意外に見えるコードを変える前に、`principle-keep-why-in-history` の読み方で履歴を読む。
 
 ### 3. docs 作成依頼を受けたら用途を確認する
 
@@ -145,37 +112,21 @@ docs が必要な場合は作成する。ただし、次のいずれかに限定
 - Workflow 1 のコメントの区分の外にあるコメント（what の読み下し・配線・自分たちのコードの理由・変更の経緯）が残っていないか
 - 「消すな」といった制約がコメントだけで守られていないか。test・型・lint に落とせるか
 - 外部の事情のコメントやツールが読む印が削られていないか
-- test が private implementation に寄りすぎていないか
 - 型や schema で守れる rule を自然言語だけで管理していないか
 
 重複がある場合は、docs に書き足すのではなく、正本を code / test / type / commit へ寄せる。
 
 既存コメントを最適化するときは、編集する前に [references/comment-sweep.md](references/comment-sweep.md) を読む（コメントを 1 つずつ振り分ける区分、迷ったら消して理由をコミット本文へ移すこと、見落としやすい「修正する」の 4 つの型、既定の対象範囲と広い範囲の進め方、コメントだけのコミットにすること）。
 
-## Non-Negotiables
-
-上の節で示した規則のうち、破られやすいものだけを繰り返さずに挙げる。
-
-- 外部の事情に関するコメントと、ツールが読む印は残す。自分たちのコードの理由は、コメントではなくテストまたはコミット本文に書く。
-- spec・plan・ticket・設計メモ・調査メモ・進捗・migration log を repo に残さない。「古い作業メモとして無視してよい」「残してよい」は認めない。
-- docs やコメントを削除する場合は、コードから復元できない情報が test / type / commit / 残すべき doc に移っていることを確認する。
-- 方針の名称（BDD・TDD・code-as-spec のどれと呼ぶか）を尋ねられた場合は、[references/naming.md](references/naming.md) を読む。BDD と呼ぶ場合でも、Gherkin や feature file を必要条件にしない。
-
-## Output Style
-
-ユーザーには、次を短く返す。
-
-- 今回の情報は `test` / `type` / `commit` / `comment`（外部の事情） / `adr`（提案） / `glossary` / `doc`（利用者向け） のどこへ置くべきか
-- spec docs を避ける理由
-- spec / ticket / 作業メモを使う場合は、それが一時物であり正本ではないこと
-- 必要なら TDD で最初に固定する behavior
-- docs を残す場合は、その docs が正本ではなく何のための入口か
+docs やコメントを消すときは、コードから復元できない情報が移されていることを先に確かめる。
 
 ## 前提にしている skill
 
 名前で呼ぶだけで、本文は写していない。入っていなければ入れる。
 
 - `domain-modeling`・`grilling`・`grill-with-docs`・`to-spec`・`to-tickets`・`wayfinder`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill domain-modeling --skill grilling --skill grill-with-docs --skill to-spec --skill to-tickets --skill wayfinder`
+- `correct`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill correct`
+- `principle-keep-why-in-history`・`principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill principle-keep-why-in-history --skill principle-single-source-of-truth`
 
 ## 関係する skill
 

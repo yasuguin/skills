@@ -82,10 +82,7 @@ description: "会話中のユーザーフィードバック、繰り返しの修
   - 新しい skill を作る形に見えても、まず同じ prefix・同じ対象領域の既存の skill が無いかを確かめる。既存の skill の `references/` にファイルを足す、
     SKILL.md に 1 節足す、で賄えるなら新しく作らない。新しく作る条件と迷ったときの確かめ方は `skill-creator` の「本当に新規 skill が要るか」節に従う
   - 問題が「skill 側に足りない」のか「instruction file から逃がしすぎた」のかを先に切り分ける。毎回読むべき基本動作まで skill に逃がしていて、使うたびに skill を開かないと振る舞いが揺れるなら、AGENTS.md / CLAUDE.md へ戻す
-  - **正本を決める**(この節が正本)。対象の skill 本体、関連する他の skill、AGENTS.md / CLAUDE.md、hooks を横断して検索し、同じ判断基準や注意書きが
-    複数の場所にないかを確かめる。あれば、スコープと詳細度で正本を 1 つ決める(全プロジェクト共通で高頻度な一般則は AGENTS.md / CLAUDE.md、
-    詳しい判断基準や手順は該当の skill、機械で検知できるものは hook)。正本以外は参照 1 行に縮めるか消す。
-    「AGENTS.md / hook がいつも優先」のような固定の順番ではなく、そのつどスコープで決める
+  - **正本を決める**。対象の skill 本体、関連する他の skill、AGENTS.md / CLAUDE.md、hooks を横断して検索し、重なりがあれば `principle-single-source-of-truth` で持ち主を 1 つに決める
   - 直す場所を次から選ぶ。全部を機械的に触らない
     - frontmatter(description): trigger の漏れや誤発火があるとき
     - GOAL / PRIMARY RULES: 完了条件や必須の動作が足りないとき
@@ -176,4 +173,5 @@ description: "会話中のユーザーフィードバック、繰り返しの修
 名前で呼ぶだけで、本文は写していない。入っていなければ入れる。
 
 - `writing-for-agents`・`domain-modeling`・`retro`([mattpocock/skills](https://github.com/mattpocock/skills)、MIT): `npx skills@latest add mattpocock/skills --skill writing-for-agents --skill domain-modeling --skill retro`
+- `principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill principle-single-source-of-truth`
 - `skill-creator`([anthropics/skills](https://github.com/anthropics/skills)): `npx skills@latest add anthropics/skills --skill skill-creator`

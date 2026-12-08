@@ -31,10 +31,10 @@ npx skills@latest add yasuguin/skills --skill grill-visual
 - **[grill-visual](skills/grill-visual)**: 質問を詰めていく途中で「読むより見た方が早い」問い（mockup・レイアウトの比較・ナビゲーションの構成・状態遷移図）が出たとき、localhost のブラウザに案を並べて、クリックで選んでもらいます。選んだ結果・案への補足・要素へのコメント・スライダーでの微調整が、そのままエージェントへの指示文になります。Node の標準機能だけで動き、外部へのリクエストはしません。
 - **[image-gen](skills/image-gen)**: 写真・図解・イラスト・アイコンを AI で作る、または既存の画像を直して差し替えます。`gemini-api` の CLI（Vertex AI も使える `gmn` でも可）で `gemini-nano-banana-2.1` を呼ぶか、codex の GPT Image に任せます。写真の AI 臭さを抑える工夫（黒つぶれを持ち上げるトーン補正、プロンプトのテンプレート）、緑背景を抜く透過素材、生成し直さずに色や余白だけを直す手順を持っています。`uv` が要ります。
 - **[just-ask](skills/just-ask)**: 編集せずに読むだけで答えるモード。「まず調査だけ」「まだ作業しないで」と言ったときに、実測で裏を取って短く答えます。
+- **[kaizen](skills/kaizen)**: 会話で起きた指摘・手戻り・繰り返しの修正を、次に起きない形へ変えます。その場の 1 件も、会話全体の振り返りも扱い、検査・skill・常時読む文書・道具のどこを直すかを決めて直します。
 - **[output-style-shindan](skills/output-style-shindan)**: Gemini で書き直した AGENTS.md・skill・docs が本当に好みかを確かめます。書き直し前と後をそれぞれ指示書にしてサブエージェントに同じお題へ答えさせ、左右を伏せた返事から選んでもらいます。溜めた好みは、Claude Code の output style や、文書を好みに直す output-style-doctor の skill にできます。`uv` と、`gemini-api` か `gmn` の CLI が要ります。
 - **[principle-keep-why-in-history](skills/principle-keep-why-in-history)**: なぜその実装かをコミット本文に残し、変更の前に履歴から読む原則です。
 - **[principle-single-source-of-truth](skills/principle-single-source-of-truth)**: 同じ判断・値・手順の持ち主を 1 つに決め、ほかからは名前で指す原則です。
-- **[skill-kaizen](skills/skill-kaizen)**: 会話の中のフィードバックや繰り返しの修正から、既存の skill を磨くべきタイミングを見つけて直します。継ぎ足すだけでなく、重複や古い記述を削るところまで見ます。
 - **[test-human-walkthrough](skills/test-human-walkthrough)**: 架空のユーザーになって、Web アプリ（claude-in-chrome）や macOS のアプリを一操作ずつ触り、気になる点を根拠と証拠付きで報告する探索的テストです。
 - **[tmux-messenger](skills/tmux-messenger)**: tmux や Herdr の pane で動くエージェントへ、1 行のメッセージを確実に届けます（Enter の分離・着弾の確認・時刻指定の送信）。
 - **[writing-ja-gemini](skills/writing-ja-gemini)**: Gemini に日本語を書かせる・自然なビジネス日本語へ書き直させ、差分を見せてから反映します。モデルの選び方、長文を構造を崩さずに分ける手順、ほかの writing の skill が書いた下書きの仕上げを持っています。`gemini-api` の CLI か、Vertex AI も使える `gmn` で呼びます。

@@ -63,9 +63,6 @@ fi
 READER_RE='(^|[[:space:];&|(])(cat|head|tail|less|more|bat|grep|rg|sed|awk|cut|paste|sort|uniq|strings|xxd|od|base64|openssl|cp|scp|rsync|tee|dd|age|nl|diff|jq|python3?|node|deno|bun|ruby|perl|php|bash|sh|zsh|source)([[:space:]]|$)|(^|[;&|(])[[:space:]]*\.[[:space:]]'
 echo "$COMMAND" | grep -qE "$READER_RE" || exit 0
 
-# 雛形から .env を作る `cp .env.example .env` は読み出しではないので外す（2026-11-26 ユーザー決定。親 issue #14）。
-# .env.example 系の言及は無害なので除外してから判定する。
-# .env.local.example のように環境名を含む例も許可する。
 CLEAN=$(echo "$COMMAND" | perl -pe 's{\bcp\s+(?:-\S+\s+)*\S*\.env(?:\.[A-Za-z0-9_-]+)*\.(?:example|sample|template)\s+\S*\.env(?:\.[A-Za-z0-9_-]+)?(?=[\s;&|)]|$)}{cp}g' \
   | sed -E 's/\.env(\.[A-Za-z0-9_-]+)*\.(example|sample|template)//g')
 
@@ -93,7 +90,6 @@ CLEAN=$(printf '%s\n' "$CLEAN" | perl -e '
   $s =~ s{((?:^|\s)(?:-m|--message)(?:=|\s+))$q}{$1}g;
   # -e は node -e / perl -e / ruby -e ではコード本体なので、検索語として外すのは grep 系の行だけ
   $s =~ s{(\b(?:grep|rg|ag|ack)\b[^|;&\n]*?\s(?:-e|--regexp)(?:=|\s+))$q}{$1}g;
-  # 公開の CA の名簿（certifi の cacert.pem）は秘密ではない（2026-11-26 ユーザー決定）
   $s =~ s{\S*/certifi/cacert\.pem}{}g;
   print $s;
 ')

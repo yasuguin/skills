@@ -1,7 +1,4 @@
 #!/bin/bash
-# SessionStart: agent-doctor の速度の集計と料金の換算を週 1 回自動で回し、異常と料金の急増を次のセッションで 1 回だけ知らせる。
-# launchd ではなく hook にしたのは、PC が止まっていた週も次にセッションを開いたときに必ず拾うため（2026-10-29、ユーザー指定）。
-# 集計は約 23 秒かかるので、バックグラウンドで回してセッション開始を待たせない。保存された集計を読むだけなら数十 ms。
 set -u
 
 STATE="${AGENT_DOCTOR_STATE_DIR:-$HOME/.local/state/agent-doctor}"
@@ -9,7 +6,7 @@ STATE="${AGENT_DOCTOR_STATE_DIR:-$HOME/.local/state/agent-doctor}"
 # plugin では、この script の 1 つ上に skills/agent-doctor がある。
 ANALYZE="$(cd "$(dirname "$0")/.." && pwd)/skills/agent-doctor/scripts/analyze.py"
 API_COST="${AGENT_DOCTOR_API_COST:-$(dirname "$ANALYZE")/api_cost.py}"
-COMMAND="${AGENT_DOCTOR_COMMAND:-uv run --no-project python -I \"$ANALYZE\" --days 7 --state-dir \"$STATE\"}"
+COMMAND="${AGENT_DOCTOR_COMMAND:-uv run --no-project \"$ANALYZE\" --days 7 --state-dir \"$STATE\"}"
 mkdir -p "$STATE/cost" || exit 0
 
 # 換算の結果を cost/ に保存する。単価表に無いモデルで止まったら、握り潰さず cost-error.txt に残して知らせる。
@@ -19,25 +16,44 @@ run_cost() {
     return
   fi
   local out="$STATE/cost/$(date +%Y%m%d-%H%M%S).json"
-  uv run --no-project python -I "$API_COST" --days 7 --json >"$out.tmp" 2>"$STATE/cost-stderr.txt"
+  uv run --no-project "$API_COST" --days 7 --json >"$out.tmp" 2>"$STATE/cost-stderr.txt"
   if [[ $? -eq 0 ]]; then
     mv "$out.tmp" "$out"
     return
   fi
   rm -f "$out.tmp"
   # 終了コード 2 は python が script を開けないときにも返すので、文言で見分ける
-  grep -q '単価表に無い' "$STATE/cost-stderr.txt" && mv "$STATE/cost-stderr.txt" "$STATE/cost-error.txt"
-  return 0
+  if grep -q '単価表に無い' "$STATE/cost-stderr.txt"; then
+    mv "$STATE/cost-stderr.txt" "$STATE/cost-error.txt"
+    return 0
+  fi
+  cat "$STATE/cost-stderr.txt" >&2
+  return 1
+}
+
+run_all() {
+  local failed=0
+  eval "$COMMAND" || failed=1
+  run_cost || failed=1
+  return $failed
 }
 
 latest=$(ls -t "$STATE"/2*.json 2>/dev/null | head -1)
 
 # 最新の集計が無いか 7 日より古ければ起動する。.running が 1 時間以内なら実行中とみなして重ねない
 if [[ -z "$latest" || -n "$(find "$latest" -mtime +7 2>/dev/null)" ]]; then
-  if [[ -z "$(find "$STATE/.running" -mmin -60 2>/dev/null)" ]]; then
+  if [[ -z "$(find "$STATE/.running" -mmin -60 2>/dev/null)" && -z "$(find "$STATE/.failed" -mmin -1440 2>/dev/null)" ]]; then
     touch "$STATE/.running"
     # 端末を閉じても集計が止まらないよう、HUP を無視してから回す（nohup の代わり。関数を渡せるよう subshell にした）
-    ( trap '' HUP; { eval "$COMMAND"; run_cost; } >"$STATE/last-run.log" 2>&1; rm -f "$STATE/.running" ) </dev/null >/dev/null 2>&1 &
+    (
+      trap '' HUP
+      if run_all >"$STATE/last-run.log" 2>&1; then
+        rm -f "$STATE/.failed" "$STATE/.failed-notified"
+      else
+        tail -n 1 "$STATE/last-run.log" >"$STATE/.failed"
+      fi
+      rm -f "$STATE/.running"
+    ) </dev/null >/dev/null 2>&1 &
   fi
 fi
 
@@ -82,6 +98,13 @@ if snapshots and latch(".notified", str(snapshots[-1])):
               f"集計の全体は {path}）:")
         for line in anomalies:
             print(f"- {line}")
+
+failed = state / ".failed"
+if failed.exists():
+    reason = failed.read_text(encoding="utf-8").strip()
+    if latch(".failed-notified", reason):
+        print(f"agent-doctor の週次の集計が失敗した（{reason}）。最初の返答の最後にユーザーへ 1 行で知らせ、直すかを聞く"
+              f"（出力の全体は {state / 'last-run.log'}）。")
 
 error = state / "cost-error.txt"
 if error.exists():

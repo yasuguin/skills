@@ -22,16 +22,18 @@ npx skills@latest add yasuguin/skills --skill grill-visual
 
 ## Skills
 
-- **[agent-doctor](skills/agent-doctor)**: AI エージェント（Claude Code・Codex）の開発環境を 3 つの面から診断し、問題を生んでいるルールの場所まで辿って、承認したものだけ直します。主役はルールの最適化です。instruction file や skill に文章で書いたルールを棚卸しし、settings・hook・agent 定義・Codex の rules と profile・lint・test の機械的な強制へ移し、重複を削り、書いてあることと実際の強制のずれを直します。速度の診断は、会話ログと hook の実測から開発が遅い原因を見つけます。コストの診断は、利用を API の定価に換算し、料金を押し上げているもの（サブエージェントの型・project・セッション・キャッシュ読み）を見つけます。Python（`uv`）が要ります。週 1 回の自動集計まで欲しいときは、skill を同梱した [agent-doctor の plugin](plugins/agent-doctor) を代わりに入れてください（両方入れると skill が 2 つになります）。
+- **[agent-doctor](skills/agent-doctor)**: AI エージェント（Claude Code・Codex）の開発環境を 3 つの面から診断し、問題を生んでいるルールの場所まで辿って、承認したものだけ直します。強制の診断は、決まりを settings・hook・agent 定義・Codex の rules と profile のどれに置くかを決め、書いてあることと実際の強制のずれを直します。速度の診断は、会話ログと hook の実測から開発が遅い原因を見つけます。コストの診断は、利用を API の定価に換算し、料金を押し上げているもの（サブエージェントの型・project・セッション・キャッシュ読み）を見つけます。Python（`uv`）が要ります。週 1 回の自動集計まで欲しいときは、skill を同梱した [agent-doctor の plugin](plugins/agent-doctor) を代わりに入れてください（両方入れると skill が 2 つになります）。
 - **[agent-orchestrate](skills/agent-orchestrate)**: tmux（または Herdr）の pane で動く codex・claude・pi に実装を任せ、完了報告のレビューと再依頼を繰り返してゴールまで進めます。pane への送信は tmux-messenger を使います。
 - **[ask-me](skills/ask-me)**: エージェントが聞きたいことを長い文章にまとめて返してきたとき、その問いを 1 論点 1 問の質問カードに分け直させます。全部を読んで答えを組み立てる手間をなくし、選ぶだけで答えられるようにするためのものです。
 - **[ban-rule-manager](skills/ban-rule-manager)**: 「〜は使わない」という決まりを文章で頼まず、Claude Code の PreToolUse hook で止めます。禁止の内容は JSON の registry に書くだけで、hook のエンジンは同梱しています。hook を入れる前のコードや、ほかのエージェントが書いたコードを遡ってスキャンする script も付いています。`jq` と `perl` が要ります。
 - **[cli-creator](skills/cli-creator)**: CLI を作る・直すときに、command の構成・`--help` の例・`--json`・失敗のヒントと終了コード・テストまでを、エージェントにも人にも使いやすい形にそろえます。
-- **[code-as-spec](skills/code-as-spec)**: 仕様書を正本にせず、コード・テスト・型・コードの近くの why コメントを正本にして開発します。spec docs の追従の手間をなくしたいときの考え方と手順です。
+- **[code-as-spec](skills/code-as-spec)**: 情報をコード・テスト・型・コミット本文・用語集・ADR のどこに置くかを決めます。仕様書は正本にせず、一時物として片付けます。
 - **[grill-visual](skills/grill-visual)**: 質問を詰めていく途中で「読むより見た方が早い」問い（mockup・レイアウトの比較・ナビゲーションの構成・状態遷移図）が出たとき、localhost のブラウザに案を並べて、クリックで選んでもらいます。選んだ結果・案への補足・要素へのコメント・スライダーでの微調整が、そのままエージェントへの指示文になります。Node の標準機能だけで動き、外部へのリクエストはしません。
 - **[image-gen](skills/image-gen)**: 写真・図解・イラスト・アイコンを AI で作る、または既存の画像を直して差し替えます。`gemini-api` の CLI（Vertex AI も使える `gmn` でも可）で `gemini-nano-banana-2.1` を呼ぶか、codex の GPT Image に任せます。写真の AI 臭さを抑える工夫（黒つぶれを持ち上げるトーン補正、プロンプトのテンプレート）、緑背景を抜く透過素材、生成し直さずに色や余白だけを直す手順を持っています。`uv` が要ります。
 - **[just-ask](skills/just-ask)**: 編集せずに読むだけで答えるモード。「まず調査だけ」「まだ作業しないで」と言ったときに、実測で裏を取って短く答えます。
 - **[output-style-shindan](skills/output-style-shindan)**: Gemini で書き直した AGENTS.md・skill・docs が本当に好みかを確かめます。書き直し前と後をそれぞれ指示書にしてサブエージェントに同じお題へ答えさせ、左右を伏せた返事から選んでもらいます。溜めた好みは、Claude Code の output style や、文書を好みに直す output-style-doctor の skill にできます。`uv` と、`gemini-api` か `gmn` の CLI が要ります。
+- **[principle-keep-why-in-history](skills/principle-keep-why-in-history)**: なぜその実装かをコミット本文に残し、変更の前に履歴から読む原則です。
+- **[principle-single-source-of-truth](skills/principle-single-source-of-truth)**: 同じ判断・値・手順の持ち主を 1 つに決め、ほかからは名前で指す原則です。
 - **[skill-kaizen](skills/skill-kaizen)**: 会話の中のフィードバックや繰り返しの修正から、既存の skill を磨くべきタイミングを見つけて直します。継ぎ足すだけでなく、重複や古い記述を削るところまで見ます。
 - **[test-human-walkthrough](skills/test-human-walkthrough)**: 架空のユーザーになって、Web アプリ（claude-in-chrome）や macOS のアプリを一操作ずつ触り、気になる点を根拠と証拠付きで報告する探索的テストです。
 - **[tmux-messenger](skills/tmux-messenger)**: tmux や Herdr の pane で動くエージェントへ、1 行のメッセージを確実に届けます（Enter の分離・着弾の確認・時刻指定の送信）。
@@ -57,7 +59,7 @@ plugin の中の hook は 1 本ずつ外せないので、用途ごとに分け�
 
 ## 謝辞
 
-いくつかの skill は、[mattpocock/skills](https://github.com/mattpocock/skills)（Matt Pocock さん）と [anthropics/skills](https://github.com/anthropics/skills) の skill を名前で呼びます。何を呼ぶかと入れ方は、各 SKILL.md の「前提にしている skill」に書いています。とくに grill-visual と ask-me は、1 問ずつ推奨を添えて詰めていく `grilling` の進め方があったからこそ、小さな形にできました。
+いくつかの skill は、[mattpocock/skills](https://github.com/mattpocock/skills)（Matt Pocock さん）、[anthropics/skills](https://github.com/anthropics/skills)、[pstack](https://github.com/cursor/plugins/tree/main/pstack)（Lauren Tan さん）の skill を名前で呼びます。原則を 1 つずつ skill に分ける形は、pstack に倣いました。何を呼ぶかと入れ方は、各 SKILL.md の「前提にしている skill」に書いています。とくに grill-visual と ask-me は、1 問ずつ推奨を添えて詰めていく `grilling` の進め方があったからこそ、小さな形にできました。
 
 ## License
 

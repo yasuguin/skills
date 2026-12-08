@@ -1,36 +1,22 @@
 #!/bin/bash
 # PreToolUse hook (matcher: Bash): push を無確認で通すのは許可リストの repo と、既定ブランチ以外への push だけにする。
 #
-# 「push はユーザーが求めたときだけ」という決まりは prose だけでは守られない。Claude の settings の allow と
-# Codex の rules は git push を repo を問わず通すので、push 先の repo(remote の URL の owner/repo)が
-# push-allowlist.txt に無ければ止める。止め方は引数で決める:
-#   ask  Claude Code。ユーザーの承認を求める
-#   deny Codex。PreToolUse の ask は未対応(learn.chatgpt.com/docs/hooks)で、auto_review の設定では承認も AI が
-#        判断するため、deny してユーザー自身に `! git push` を頼ませる
-# 許可リスト外の repo でも、push 先が main・master・remote の既定ブランチのどれでもない branch だけなら通す
-# (2026-11-05、ユーザーの判断「main 以外への push は許可なしで OK」)。タグ・削除・強制(+refspec)・--all・
-# 値を取る option など、push 先の branch を決められない書き方は許可リスト外と同じに扱う。
-# repo は git -C があればその path、無ければ cwd で決める。cd を挟むなど repo を決められない書き方は許可リスト外と同じに扱う。
+# Claude の settings の allow と Codex の rules は、どの repo の push も通してしまう。
+# Codex は PreToolUse の ask に未対応(learn.chatgpt.com/docs/hooks)なので、引数 deny で止める。
 # macOS 標準の bash 3.2 で動くよう、bash 4 以降の構文は使わない。
 
 DECISION="${1:-ask}"
 INPUT=$(cat)
 COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
 CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
-# 許可リストは 1 行に 1 つ owner/repo を書く。無ければ、既定ブランチへの push はどれも確認に回る。
 ALLOWLIST="${PUSH_ALLOWLIST:-$HOME/.claude/push-allowlist.txt}"
 
-# 引用符の中身と heredoc を除いてから push かを見る(commit メッセージの本文の語で止めていた。2026-11-15)。
-# 除く処理は validate-bash.sh と同じ strip-shell-literals.pl。見つからなければ元の文字列で見る。
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 STRIP_LITERALS="$HOOK_DIR/strip-shell-literals.pl"
 MATCH=$(printf '%s' "$COMMAND" | perl "$STRIP_LITERALS" 2>/dev/null) || MATCH="$COMMAND"
 [ -n "$MATCH" ] || MATCH="$COMMAND"
-# -C の path は引用符で囲んだもの("$(ghq root)/…" のように中に空白があるもの)も 1 語として読む。読めずに素通りしていた(2026-11-26)
 printf '%s' "$MATCH" | grep -Eq '(^|[[:space:];&|(])git([[:space:]]+-C[[:space:]]+("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+))?[[:space:]]+push([[:space:]]|$)' || exit 0
 
-# cd <path> && git push ... は、cd 先を repo として単独の push と同じに扱う(エージェントがよく打つ形で、
-# 止めると許可リストの repo でも打ち直しになっていた。2026-11-15)。cd 先は空白を含まない 1 語だけ読む。
 CD_PATH=$(printf '%s' "$COMMAND" | sed -nE 's/^[[:space:]]*cd[[:space:]]+([^[:space:];&|]+)[[:space:]]*&&[[:space:]]*(git[[:space:]].*)$/\1/p')
 if [ -n "$CD_PATH" ]; then
   case "$CD_PATH" in "~"|"~/"*) CD_PATH="$HOME${CD_PATH#\~}" ;; esac
@@ -39,10 +25,6 @@ if [ -n "$CD_PATH" ]; then
   COMMAND=$(printf '%s' "$COMMAND" | sed -E 's/^[[:space:]]*cd[[:space:]]+[^[:space:];&|]+[[:space:]]*&&[[:space:]]*//')
 fi
 
-# 出力を | tail などに流す形と、2>&1・2>/dev/null の付け足しは、push 自体を変えないので外してから判定する
-# (エージェントがよく打つ形で、許可リストの repo でも止めて打ち直しになっていた。2026-11-15)。|| は外さない。
-# パイプ以降に ;・&・改行・別の git・$(...) が残るときは外さない(feat への push を | cat でつないだ後ろに main への push を
-# 続けた形が、feat への 1 本に読めて通っていた)。外さなければ下の単独の判定に落ちて、push 先を決められない書き方として止まる。
 COMMAND=$(printf '%s' "$COMMAND" | perl -0777 -pe '
   s/\s+[0-9]?>(&[0-9]|\/dev\/null)//g;
   if (/\A(.*?)\s+\|(?!\|)\s*(.*)\z/s) { my ($head, $rest) = ($1, $2); $_ = $head unless $rest =~ /[;&\n`]|\$\(|\bgit\b/ }')
@@ -114,14 +96,13 @@ if printf '%s' "$COMMAND" | grep -Eq '^[[:space:]]*git([[:space:]]+-C[[:space:]]
 fi
 
 # 既定ブランチの CI が赤なら、通す push に一言添える。赤の通知は Stop でしか届かないので、気づかず上に積んでいた。
-# 止めないのは、赤を直す push もここを通るため。検証の CI は push で起動しない(週 1 回と手動)ので、event で絞らない。gh が遅くても push を待たせないよう 5 秒で打ち切る。
+# 止めないのは、赤を直す push もここを通るため。gh が遅くても push を待たせないよう 5 秒で打ち切る。
 warn_if_red() {
   [ -n "$SLUG" ] || return 0
   local runs skipped="" id
-  runs=$(perl -e 'alarm 5; exec @ARGV' gh run list -R "$SLUG" --branch main --status completed --limit 10 \
+  runs=$(perl -e 'alarm 5; exec @ARGV' gh run list -R "$SLUG" --branch main --status completed --limit 50 \
     --json databaseId,workflowName,conclusion,event 2>/dev/null) || return 0
-  # 週 1 回の判定ジョブ(changed)が残りを飛ばした run は success で終わるが、何も検査していない。最新の結果として
-  # 数えると前の赤が見えなくなるので外す(2026-11-26)。見るのは週 1 回の success だけで、待ちが延びないよう 3 件まで
+  runs=$(printf '%s' "$runs" | jq -c '[.[] | select(.event != "dynamic")]' 2>/dev/null) || return 0
   for id in $(printf '%s' "$runs" | jq -r '[.[] | select(.event == "schedule" and .conclusion == "success") | .databaseId][:3][]' 2>/dev/null); do
     perl -e 'alarm 5; exec @ARGV' gh run view "$id" -R "$SLUG" --json jobs \
       --jq '[.jobs[] | select(.name != "changed") | .conclusion] | (length > 0 and all(. == "skipped"))' 2>/dev/null |

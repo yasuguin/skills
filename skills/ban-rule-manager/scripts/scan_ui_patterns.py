@@ -60,8 +60,6 @@ def scan(root: str, registry_path: str) -> list[dict]:
         extensions = set(rule.get("extensions") or [])
         path_patterns = [re.compile(p) for p in rule.get("path_patterns") or []]
         if not extensions and not path_patterns:
-            # v1: 拡張子もパスも絞らないルールは遡及スキャン非対応。
-            # 対象を絞れないと誤検知が広がりすぎるため、意図的にスキップする。
             continue
         deny = [re.compile(p, re.IGNORECASE) for p in rule["deny_patterns"]]
         allow = [re.compile(p, re.IGNORECASE) for p in rule.get("allow_patterns") or []]

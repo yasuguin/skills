@@ -8,7 +8,7 @@
 1. 集計する。既定は直近 7 日、全プロジェクト。
 
    ```bash
-   uv run --no-project python -I scripts/analyze.py [--days 7] [--project <ディレクトリ名の一部>]
+   uv run --no-project scripts/analyze.py [--days 7] [--project <ディレクトリ名の一部>]
    ```
 
    結果は `~/.local/state/agent-doctor/` に保存され、前回の保存があれば冒頭に「前回比」が出る。
@@ -26,7 +26,7 @@
    - ツール 1 回ごとに待つ hook を 1 本ずつ測る。同じイベントの hook は並列なので、待ちは一番遅い 1 本で決まる。
 
      ```bash
-     uv run --no-project python -I scripts/measure_hooks.py [--tool Bash] [--command 'cat README.md']
+     uv run --no-project scripts/measure_hooks.py [--tool Bash] [--command 'cat README.md']
      ```
 
    - 異常欄に「本来すぐ終わる `git commit` / `git push` が遅い」が出たら、その repo の git hook

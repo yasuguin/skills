@@ -1,6 +1,6 @@
 """Claude Code の会話ログ(~/.claude/projects/**/*.jsonl)から、時間の使い道と遅さの原因を集計する。
 
-使い方: uv run --no-project python -I analyze.py [--days 7] [--project 部分文字列] [--json]
+使い方: uv run --no-project analyze.py [--days 7] [--project 部分文字列] [--json]
 集計結果は --state-dir(既定 ~/.local/state/agent-doctor)へ保存し、前回の保存と比べた差も出す。
 標準ライブラリだけで動く。ログの形式は Claude Code の版で変わりうるので、取れない項目は 0 になる。
 """
@@ -26,19 +26,12 @@ BASH_CATEGORIES = [
 ]
 TRIVIAL = re.compile(r"^(cat|ls|head|tail|grep|rg|sed -n|wc|echo|pwd|find) ")
 HOOK_ERROR = re.compile(r"command not found|invalid option|syntax error|Traceback|No such file|Permission denied")
-# 本来すぐ終わる操作。中央値が QUICK_LIMIT 秒を超えたら、本体ではなく git hook や、コマンドが呼ぶ script・
-# テンプレートが重い疑いが強い（2026-10-29、check_skill_refs.py が 1 ファイルずつ git show して pre-commit が
-# 104 秒、pre-push が 76 秒かかっていたのに、分類「git/gh」の平均 12 秒に埋もれて誰も気づかなかった）。
 QUICK_COMMANDS = ("git commit", "git push", "git status", "git add", "git pull")
 QUICK_LIMIT = 10
 # 毎回動く hook の平均がこれを超えたら、ツール呼び出しごとの固定費として指摘する
 HOOK_AVG_LIMIT = 2
 HOOK_TIMEOUT_SECONDS = 590
-# まれにしか起きない長い待ちは平均に埋もれるので、3 回以上の p90 で見る（2026-10-29、stop-reminders.py が
-# git status の 15 秒タイムアウトを 2 回待って 30 秒止まっていたのが、平均 3 秒の陰に隠れていた）
 HOOK_P90_LIMIT = 10
-# 親が終わって launchd（PPID 1）に引き取られたまま CPU を使い続ける開発用プロセス。2026-10-29、ある repo の
-# `tsx src/api/server.ts` 2 本がポートも待ち受けずに 7 日間 CPU 100% を使い続け、ログには何も残らず気づけなかった
 RUNAWAY_COMMAND = re.compile(r"\b(node|tsx|vite|vitest|bun|deno|python3?|uv|pnpm|playwright|esbuild|next)\b")
 RUNAWAY_CPU_MINUTES = 60
 STOP_NOISE = ("終了前の確認", "今回の変更だけ", "残すなら", "未コミットは同じ", "触ったセッション")
@@ -84,6 +77,12 @@ def command_head(command):
     return ""
 
 
+def is_solo(command):
+    parts = [part for part in re.split(r"\s*(?:;|&&|\|\||\n)\s*", command.strip()) if part]
+    rest = [part for part in parts if part.split()[0] not in ("cd", "export", "set")]
+    return len(rest) == 1
+
+
 def cpu_minutes(value):
     # macOS の ps は「分:秒.小数」、Linux は「[日-]時:分:秒」
     days, _, clock = value.rpartition("-")
@@ -91,6 +90,17 @@ def cpu_minutes(value):
     if len(parts) == 2:
         return parts[0] + parts[1] / 60
     return (float(days or 0) * 24 + parts[0]) * 60 + parts[1] + parts[2] / 60
+
+
+def launchd_service_pids():
+    # launchd のサービスも PPID は 1 になる
+    source = os.environ.get("AGENT_DOCTOR_LAUNCHD_FILE")
+    try:
+        text = Path(source).read_text(encoding="utf-8") if source else subprocess.run(
+            ["launchctl", "list"], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return set()
+    return {line.split()[0] for line in text.splitlines()[1:] if line.split() and line.split()[0].isdigit()}
 
 
 def runaway_processes():
@@ -101,9 +111,10 @@ def runaway_processes():
     except (OSError, subprocess.CalledProcessError):
         return []  # sandbox では ps が使えない。週次の SessionStart hook は sandbox の外で動くのでそちらで拾う
     found = []
+    services = launchd_service_pids()
     for line in text.splitlines():
         fields = line.split(None, 5)
-        if len(fields) < 6 or fields[1] != "1" or fields[2] != str(os.getuid()):
+        if len(fields) < 6 or fields[1] != "1" or fields[2] != str(os.getuid()) or fields[0] in services:
             continue
         minutes = cpu_minutes(fields[3])
         if minutes >= RUNAWAY_CPU_MINUTES and RUNAWAY_COMMAND.search(fields[5]):
@@ -117,9 +128,9 @@ CI_FAILURE_RATE = 0.25
 CI_RED_SECONDS = 24 * 3600
 
 
-def find_anomalies(commands, hooks):
+def find_anomalies(solo_commands, hooks):
     found = runaway_processes()
-    for head, values in commands.items():
+    for head, values in solo_commands.items():
         median = percentile(values, 0.5)
         if head in QUICK_COMMANDS and len(values) >= 3 and median > QUICK_LIMIT:
             found.append(f"本来すぐ終わる `{head}` が中央値 {round(median)} 秒（{len(values)} 回、合計 {round(sum(values) / 3600, 2)}h）。"
@@ -136,9 +147,9 @@ def find_anomalies(commands, hooks):
     return found
 
 
+
+
 def ci_health(slug, runs):
-    # 既定ブランチへの push の CI を workflow ごとに見る。赤の上に push が積み重なる状態は放っておくと元に戻るので、
-    # 週次で知らせる(ある repo は 30 日で 3 割が失敗、赤が 139 時間続いた回があった。2026-11-06)。
     found = []
     by_workflow = defaultdict(list)
     for run in sorted(runs, key=lambda item: item["createdAt"]):
@@ -165,7 +176,7 @@ def recent_repos(projects_dir, days):
     # 最近の会話の cwd から、push 先の owner/repo を集める。
     limit = time.time() - days * 86400
     cwds = set()
-    for path in Path(projects_dir).glob("*/*.jsonl"):
+    for path in existing_transcripts(projects_dir, "*/*.jsonl"):
         if path.stat().st_mtime < limit:
             continue
         with path.open(encoding="utf-8", errors="ignore") as stream:
@@ -336,7 +347,7 @@ def read_sub_run(path):
 def delivery(projects_dir, days, project_filter):
     """worker / senior-worker の納品成績を既存ログから推定する。メインを先に読み、subagent を join する 2 パス。"""
     cut = time.time() - days * 86400
-    paths = [p for p in Path(projects_dir).glob("**/*.jsonl")
+    paths = [p for p in existing_transcripts(projects_dir)
              if os.path.getmtime(p) >= cut and not (project_filter and project_filter not in str(p))]
     mains = {p: read_main_log(p) for p in paths if "/subagents/" not in str(p)}
     runs = []
@@ -394,6 +405,7 @@ def analyze(projects_dir, days, project_filter):
     turns, model, model_first, model_out = [], defaultdict(list), defaultdict(list), defaultdict(int)
     tools, bash, slow, trivial = defaultdict(list), defaultdict(list), [], []
     commands = defaultdict(list)
+    solo_commands = defaultdict(list)
     hooks, hook_errors = defaultdict(list), Counter()
     stop = {"total": 0, "kinds": Counter(), "acks": 0, "ack_reasons": Counter()}
     guard = {"hook": Counter(), "classifier": Counter(), "unsandboxed_retries": 0}
@@ -405,7 +417,7 @@ def analyze(projects_dir, days, project_filter):
     check_failures = 0
     sub_runs, sub_seconds, sub_out = Counter(), defaultdict(float), Counter()
     sub_models, sub_memory, sub_mcp = defaultdict(Counter), Counter(), Counter()
-    for path in Path(projects_dir).glob("**/*.jsonl"):
+    for path in existing_transcripts(projects_dir):
         if os.path.getmtime(path) < cut or (project_filter and project_filter not in str(path)):
             continue
         sub = "/subagents/" in str(path)
@@ -452,6 +464,8 @@ def analyze(projects_dir, days, project_filter):
                     if name == "Bash":
                         bash[bash_category(command)].append(took)
                         commands[command_head(command)].append(took)
+                        if is_solo(command):
+                            solo_commands[command_head(command)].append(took)
                         # メインで起きた検査の失敗。既定はメインが直すので、quick-fixer への委譲と並べて委譲の偏りを見る
                         if not sub and item.get("is_error") and bash_category(command) in ("lint/type", "test"):
                             check_failures += 1
@@ -568,7 +582,8 @@ def analyze(projects_dir, days, project_filter):
         "bash_categories": {name: summarize(values) for name, values in sorted(bash.items(), key=lambda pair: -sum(pair[1]))},
         "slowest_bash": sorted(slow, reverse=True)[:10],
         "commands": {name: summarize(values) for name, values in sorted(commands.items(), key=lambda pair: -sum(pair[1]))[:20]},
-        "anomalies": find_anomalies(commands, hooks) + ci_anomalies(projects_dir, days),
+        "anomalies": find_anomalies(solo_commands, hooks) + ci_anomalies(projects_dir, days)
+        ,
         "trivial_bash_seconds": {"count": len(trivial), "p50": round(percentile(trivial, 0.5), 1),
                                  "p90": round(percentile(trivial, 0.9), 1)},
         "hooks": {name: {**summarize(values), "errors": hook_errors[name]}

@@ -46,6 +46,11 @@ class ApiCostTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
 
+    def test_リンク切れの会話記録は読み飛ばす(self) -> None:
+        self.write("p/s1.jsonl", [row("claude-opus-5-5", usage(inp=1))])
+        (self.root / "p/gone.jsonl").symlink_to(self.root / "missing.jsonl")
+        self.assertEqual(len(list(ac.iter_responses(self.root))), 1)
+
     def run_period(self, since=date(2026, 10, 1), until=date(2026, 10, 31)) -> ac.Report:
         return ac.analyze(self.root, since, until)
 

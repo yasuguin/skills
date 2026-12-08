@@ -53,8 +53,6 @@ def without_heredoc_bodies(command):
     return "\n".join(kept)
 
 
-# 2>&1・>/dev/null・< file などのリダイレクト。& を区切りと読むと 2> がブランチの名前に混ざり、
-# 消せるブランチまで止めていた（2026-11-30 retro）。コマンドを読む前に取り除く。
 REDIRECT = re.compile(r"(?<!\S)\d*(?:>>|>|<)(?:&\d+|\s*[^\s;&|]+)")
 
 
@@ -192,12 +190,9 @@ def _patch_id(repo, *diff_args):
 
 
 def squash_merged(repo, name, sha):
-    """ブランチの変更が、既定ブランチに取り込み済みかを手元だけで判定する。
-    squash でマージするとブランチは main の祖先にならず、マージ後にリモートのブランチも消えるので、
-    祖先かどうかでは分からない（公開 repo は squash が既定。2026-11-30 retro）。
-    gh で PR を引くと、フックの環境ではプロキシが渡らず GitHub に届かないので、通信は使わない。次のどちらかで取り込み済みとみなす。
-    - main にマージしても main の tree が変わらない（merge commit で入ったもの、など）
-    - 分岐点からブランチの先までの変更全体と同じ patch-id の commit が、分岐点より後の main にある（squash の commit）"""
+    """ブランチの変更が既定ブランチに取り込み済みかを手元だけで判定する。
+    squash マージでは、ブランチは既定ブランチの祖先にならない。
+    フックの環境ではプロキシが渡らず GitHub に届かない。"""
     for base in ("main", "master"):
         ref = "refs/heads/" + base
         if name == base or not git(repo, "rev-parse", "--verify", "-q", ref):

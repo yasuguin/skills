@@ -1,8 +1,8 @@
 # ルールの最適化（prose から機械的な強制へ）
 
-方針は SKILL.md の「ルールの直し方の方針」。prose のルールは読み飛ばされ、常時 prompt に載る分だけコンテキストを
-食い、さらに実際の強制とずれていても誰も気づかない（2026-10-13 の精査では「npm は hook が block」と
-書いてあるのに Codex では allow、「bare python は block 済み」と書いてあるのにどこでも未強制だった）。
+文章の棚卸しと分類は `no-prose` が持つ。ここには、機械に移すと決めたものをどこに置くかと、書いてあることと実際の強制との
+ずれの見つけ方を置く。ずれには誰も気づかない（2026-10-13 の精査では、「npm は hook が block」と書いてあるのに Codex では allow、
+「bare python は block 済み」と書いてあるのにどこでも強制されていなかった）。
 
 この精査は、文章に残った決まりと、強制とのずれをまとめて棚卸しするためのもの。決まりを書いたその場で
 機械化を促す hook（指示ファイル・skill に決まりを文章で足したら一言添える PostToolUse hook）があると、棚卸しの量が減る。
@@ -10,7 +10,7 @@
 ## 目次
 
 - 読む面と強制の所在
-- 分類
+- 強制とのずれ
 - 移す先の選び方
 - 手順
 - 各 repo の AGENTS.md
@@ -40,28 +40,18 @@ hook・sandbox の下で実際に通るかを確かめる。速度の診断（`s
 「ガードに止められた回数」に、同じ理由の hook の拒否・classifier の拒否が並んでいたら、
 その経路が手がかりになる。
 
-## 分類
+## 強制とのずれ
 
-各ルールを次のどれかに分ける。判定の軸は「正規表現や単純なパーサだけで、周辺の意味を読まずに yes/no を
-決められるか」。
+最優先で直す。書いてあることと強制がずれているか、仕組み同士が矛盾している。例:
 
-- **C. 書いてあることと強制がずれている、または仕組み同士が矛盾している** — 最優先。例:
-  - 共有の AGENTS.md に「hook が block」とあるが、Codex には同じ強制が無い。autoMode の prose が、存在しない
-    hook を根拠にしている。
-  - 仕組み同士の矛盾で、正規の経路が無くなっている。hook が「git push は単独で呼べ」と強制する一方、
-    作業ディレクトリの外へ cd すると cwd がリセットされ、別 repo へ push する手段が無くなっていた。
-    Stop hook が唯一の正規手段として案内する `--ack` が、sandbox の allowWrite に state のディレクトリが無く
-    失敗していた。
-  - hook の誤検出で、正当なコマンドが止まる。説明として書いた commit メッセージや grep の検索語に禁止語が
-    含まれるだけで止まっていた。
-- **A. 機械的に判定できるのに prose だけ** — 特定コマンド名の禁止・置き換え（npm → pnpm）、特定の文字種・
-  文字列（絵文字、日本語でない commit メッセージ）、特定パスへの書き込み、固定フォーマット、特定 agent に
-  使わせないツール。
-- **B. 強制済みなのに prose にも書いてある** — 削るか、誘導 1 行に縮める。
-- **E. harness 自体が保証している** — 削る（例: Edit ツールは事前の Read を要求する）。
-- **D. 判断が要る** — prose のまま残す。設計判断（原因を調べてから直す）、意図確認、TDD の順序のように
-  意味や時系列の理解が要るもの。迷ったら D にし、保留の理由を報告に書く。
-
+- 共有の AGENTS.md に「hook が block」とあるが、Codex には同じ強制がない。autoMode の prose が、存在しない
+  hook を根拠にしている。
+- 仕組み同士の矛盾で、正規の経路がなくなっている。hook が「git push は単独で呼べ」と強制する一方、
+  作業ディレクトリの外へ cd すると cwd がリセットされ、別 repo へ push する手段がなくなっていた。
+  Stop hook が唯一の正規手段として案内する `--ack` も、sandbox の allowWrite に state のディレクトリがなく
+  失敗していた。
+- hook の誤検出で、正当なコマンドが止まる。説明として書いた commit メッセージや grep の検索語に禁止語が
+  含まれるだけで止まっていた。
 
 ## 移す先の選び方
 
@@ -73,7 +63,7 @@ hook・sandbox の下で実際に通るかを確かめる。速度の診断（`s
 - **registry の型に収まらない検査**（commit メッセージの言語、最終回答の書式など）: 既存の hook の規約に合わせて追記
   （`hook-conventions.md`）。最終回答の検査は Stop hook。
 - **特定 agent に使わせないツール**: agent 定義の `disallowedTools`（`claude --agent <name>` の main session にも効く）。
-  advisor のようなサーバー側のツールは消えない（足しても `claude --agent worker -p` で残った。2026-11-26 実測）ので D に残す。
+  advisor のようなサーバー側のツールは消えないため（足しても `claude --agent worker -p` で残った。2026-11-26 実測）、文章に残す。
 - **特定 agent の Bash での書き換え・commit・push**（「読み取り専用」「commit しない」）: hook の入力の `agent_type` で止める。
   `disallowedTools` の Edit・Write だけでは Bash の `git commit`・`sed -i` で抜ける。定義の文言と hook の対象はテストで突き合わせる。
 - **Codex の特定 profile（worker など）だけの禁止**: profile の `shell_environment_policy.set`。rules と hook は全体共通で
@@ -101,10 +91,8 @@ hook・sandbox の下で実際に通るかを確かめる。速度の診断（`s
 
 ## 手順
 
-1. **棚卸しする。** 上の面を読み、ルールごとに強制の有無を grep で確かめる。量が多ければ Explore agent に
-   分類させてよいが、「強制済み」を根拠に prose を消す項目と、C の項目は自分で grep して裏を取る。
-2. **報告して選んでもらう。** 分類ごとに `ファイル:行`、原文の短い引用、根拠（どこが強制しているか、または
-   どう機械化できるか）を付ける。C を先頭に置き、一度に全部は実装しない。
+1. **ずれを確かめる。** 決まりごとに強制の有無を grep で確かめる。「強制済み」を根拠に文章を消す項目は、agent の報告で済ませず自分で裏を取る。
+2. **選んでもらう。** `ファイル:行` と、どこが強制しているかを添えて示し、ずれを先頭に置く。
    agent 自身の権限・hook・sandbox を広げる変更（allow ルール、excludedCommands、autoMode の allow）は、
    足す項目そのもの（例: `Bash(git commit *)` を allow に足す）を選択肢に書いて選んでもらう。auto mode の
    classifier は、ユーザーがその変更を具体的に指名していない自己設定の変更を Self-Modification として止める。
@@ -120,16 +108,13 @@ hook・sandbox の下で実際に通るかを確かめる。速度の診断（`s
      Codex の `default.rules` でも forbidden なので、「force push は hook が止める」は消す。
    - Claude 専用の面は、Claude で強制済みなら削る。止められた後の正しい手順（例: force push はユーザーに `!` で
      頼む）だけは手順として残す。
-   - 理由（why）が script の docstring や設定の近接コメントに残っていることを確かめてから prose を消す。
+   - 理由（why）が script のテストかコミット本文に残っていることを確認してから prose を消す（`code-as-spec` の Workflow 1）。
      残っていなければ先にそちらへ移す。
    - 移行元が skill の guard モードなら、guard の記述は消さず「新規導入は hook が防ぐ。この skill は既存の
      除去に専念する」と役割分担を書く。guard モードの自動 trigger を止めるかはユーザーに聞く。
 5. **確かめて反映する。**
    - Claude の hook・registry: 対象の hook のテスト。block されるべき入力と、許可されるべき入力の両方を確かめる。
    - Codex rules: `codex execpolicy check --rules <file> <コマンドのトークン...>` で変更前後の判定を比べる。
-
-6. **事例を残す。** 移す先や誤検出の対策で判断したことを、`rule-placement-examples.md` の型で記録先に 1 件足す。
-   次に同じ迷い方をしたときに読む。
 
 ## 各 repo の AGENTS.md
 
@@ -144,7 +129,7 @@ repo の `AGENTS.md` には、その repo で動く全 agent の毎リクエス�
   - 機械で判定できる禁止 → 上の「移す先の選び方」
   - 手順・チェックリスト → その repo の skill（`.agents/skills/` に置き、`.claude/skills`・`.codex/skills` から symlink で指す）
   - 仕様・背景 → `README.md` / `docs/`
-  - コードから戻せない判断の根拠 → コードの近くのコメント。覆しにくく、トレードオフがあったものだけ `docs/adr/`
+  - コードから読み取れない判断の根拠 → コミット本文。外部の事情のみコードのコメント。覆しにくくトレードオフがあったもののみ `docs/adr/`
   - 用語 → `GLOSSARY.md`、見た目の規約 → `DESIGN.md`
 - 決定の履歴（「（2026-09-04 ユーザー決定）」の見出しなど）を溜めない。今有効なルールだけを書き、経緯は git log と ADR に残す。
 - hook や CI が強制するコマンドを「commit 前に実行する」と書かない。agent は強制に気づかず両方回す（1 app の変更で

@@ -109,14 +109,6 @@ fi
 # パッケージマネージャ/インタプリタが生成する依存・キャッシュディレクトリの慣例名で、
 # 再ビルド・再インストールすれば復元できるため /tmp 等と同様に自動許可の対象にする。
 
-# $COMMAND は複数行/複数コマンドの Bash 呼び出し全体を含み得る。rm を含む行以外に
-# cd や git status のような無害なコマンドが混じっているだけで安全判定を巻き込まないよう、
-# rm の呼び出しを含む行だけを抽出してその行のトークンのみを検査する。
-# 対象が git の追跡ファイルだけで、消しても git から戻せるなら 0 (2026-10-15 ユーザー指定: 戻せる削除で止めない)。
-# repo の内側でも未追跡・ignored のファイル (.env、ローカル DB、作業中のメモ) は git から戻せないので 1。
-# 展開を読み切れない対象 ($VAR、$(...)、~、..)、repo の root 自体、.git、.git に当たりうる .* の glob も 1。
-# 未 commit の変更を含む追跡ファイルは HEAD までは戻せるので 0 にし、RM_MODIFIED に積んで呼び出し側で添える。
-# $1: rm の対象トークン、$2: その時点の作業ディレクトリ (cd を読み切れなければ空)
 RM_MODIFIED=""
 path_is_git_recoverable() {
   local token=$1 base=$2 abs dir root target status
@@ -147,7 +139,6 @@ path_is_git_recoverable() {
 
 is_rm_target_safe() {
   local seg trimmed cd_target stripped token safe_cwd=0 cur_dir="$CWD"
-  RM_GIT_TRACKED=0
   local RM_SEG_RE='(^|[[:space:]])rm[[:space:]]+-[^[:space:]]*[rf][^[:space:]]*([[:space:]]|$)'
   # 行だけでなく ; && || | で連結された同一行内の複数コマンドも呼び出し単位に分割する。
   # 分割しないと "rm -rf .playwright-cli 2>/dev/null; echo done" のように後続コマンドの
@@ -197,7 +188,6 @@ is_rm_target_safe() {
           [[ "$token" == *..* ]] && return 1
           continue ;;
         .claude/worktrees|.claude/worktrees/*|*/.claude/worktrees|*/.claude/worktrees/*) continue ;;
-        # repo 直下の .worktrees/<name> に作る git worktree (2026-10-27 ユーザー指定: worktree の削除は確認しない)
         .worktrees/*|*/.worktrees/*)
           [[ "$token" == *..* ]] && return 1
           continue ;;
@@ -215,9 +205,6 @@ is_rm_target_safe() {
         __pycache__|__pycache__/*|*/__pycache__|*/__pycache__/*) continue ;;
         .pytest_cache|.pytest_cache/*|*/.pytest_cache|*/.pytest_cache/*) continue ;;
         *)
-          # 未追跡でも使い捨てと読める作業用・キャッシュ・カバレッジの慣例名 (2026-10-15 ユーザー指定)。
-          # その場で付けた名前 (lintneg 等) は中身を判断できないので確認のまま。
-          # 絶対パスには当てない。~/.cache の下に repo を置くこともあり、*/.cache/* だと repo ごと通ってしまう。
           if [[ "$token" != /* && "$token" != ~* && "$token" != *..* ]]; then
             case "/$token/" in
               */tmp/*|*/.tmp/*|*/temp/*|*/.cache/*|*/coverage/*|*/.vite/*|*/.parcel-cache/*) continue ;;
@@ -229,7 +216,6 @@ is_rm_target_safe() {
             continue
           fi
           if path_is_git_recoverable "$token" "$cur_dir"; then
-            RM_GIT_TRACKED=1
             continue
           fi
           return 1
@@ -255,10 +241,6 @@ if matches_rm; then
   if is_rm_target_safe; then
     if [[ -n "$RM_MODIFIED" ]]; then
       recommend "対象は git の追跡ファイルなので確認しません。ただし未 commit の変更があり、消すと HEAD 以降の差分は戻せません:$RM_MODIFIED"
-    elif [[ "$RM_GIT_TRACKED" == "1" ]]; then
-      recommend '対象は git の追跡ファイル (または /tmp・生成物・worktree) だけで、git から戻せるため確認しません'
-    else
-      recommend '対象が /tmp、.playwright-cli、dist/build/out/target/.next/.nuxt/.turbo、node_modules/.venv/venv/__pycache__/.pytest_cache、または worktree (.claude/worktrees/*, .worktrees/*, gwq の <repo>=<branch>) 配下のみのため rm を自動許可します'
     fi
   else
     ask 'rm による削除コマンドです。対象に git から戻せないファイル (未追跡・ignored・repo の外・.git) が含まれる可能性があります。対象パスと影響範囲を確認のうえ、実行してよいか承認してください'
@@ -309,10 +291,6 @@ if matches '(^|[[:space:];&|])git[[:space:]]+checkout[[:space:]]+(-B|-f|--force|
   block "危険なパターンが検出されました: Git checkout による破壊的な上書き。ブランチ移動は git switch、作業ツリーの変更を捨てるなら対象を示してユーザーに ! git checkout -- <path> を頼む(git stash はほかのセッションの変更を巻き込むので使わない)、コミット済み変更を打ち消す場合は git revert <commit>、過去の版のファイルを取り出すなら（そのファイルに未 commit の変更が無いとき）git restore --source=<rev> -- <path>、内容確認だけなら git diff / git show を使ってください"
 fi
 
-# --- git restore: 未 commit の変更があるファイルの上書きは止める ---
-# 変更の無いファイルを過去の版に戻すのは、git から取り出す正式な道なので通す（2026-11-30 retro）。
-# 変更中のファイルは、ほかのセッションの作業を消しうる。--staged だけは index しか変えないので通す。
-# 未追跡のファイル（??）は git restore が触らないので数えない。
 git_restore_overwrites_changes() {
   local seg token after=0 staged=0 worktree=0 want_arg=0 status
   local -a paths=()
@@ -358,7 +336,17 @@ push_deletes_only_work_branches() {
   local refs=() words=()
   # for token in $1 だと claude/* のような引数が glob 展開されるので read -a で分ける
   read -r -a words <<< "$1"
+  local skip_redirect_target=false
   for token in "${words[@]}"; do
+    # 2>&1・> out.log のようなリダイレクトは ref ではない。> だけの語はその次の語（行き先）も飛ばす
+    if [[ "$skip_redirect_target" == true ]]; then
+      skip_redirect_target=false
+      continue
+    fi
+    if [[ "$token" =~ ^[0-9]*[\<\>] ]]; then
+      [[ "$token" =~ ^[0-9]*(\>\>?|\<)$ ]] && skip_redirect_target=true
+      continue
+    fi
     if [[ "$in_push" == false ]]; then
       if [[ "$seen_git" == false ]]; then
         [[ "$token" == git ]] && seen_git=true
@@ -405,24 +393,6 @@ if matches '(^|[[:space:];&|])git[[:space:]]+push[[:space:]].*[[:space:]]:([^[:s
   block '危険なパターンが検出されました: Git push によるリモート参照削除'
 fi
 
-if matches '(^|[[:space:];&|])git[[:space:]]+checkout[[:space:]]+-b([[:space:]]|$)'; then
-  recommend 'git checkout -b は実行できますが、ブランチ作成には git switch -c を推奨します'
-elif matches '(^|[[:space:];&|])git[[:space:]]+checkout[[:space:]]+--detach([[:space:]]|$)'; then
-  recommend 'git checkout --detach は実行できますが、detached HEAD への移動には git switch --detach を推奨します'
-elif matches '(^|[[:space:];&|])git[[:space:]]+checkout[[:space:]]+HEAD([[:space:];&|]|$)'; then
-  recommend '単独の git checkout HEAD は実行できますが、detached HEAD への移動には git switch --detach HEAD を推奨します'
-elif matches '(^|[[:space:];&|])git[[:space:]]+checkout([[:space:]]|$)'; then
-  recommend 'git checkout は実行できますが、ブランチ操作には git switch を推奨します'
-fi
-
-# --- pre-commit hook が実際に含むチェックの先回り二重実行への気づき ---
-# lint/format/deploy-contexts 系チェックを pre-commit hook が持つ repo で手動実行すると、
-# commit 時に hook がもう一度同じチェックを走らせる。ブロックはしない(開発中の任意タイミングでの
-# 実行は正当)が、一言添えて二重実行に気づけるようにする(ある monorepo で実測: 1 app 変更のたびに
-# 手動 lint/format:check/deploy-contexts → commit → hook 再実行、を繰り返していた)。
-# 判定は「pre-commit が存在するか」ではなく「pre-commit の中身にそのチェックが書かれているか」で行う
-# (2026-09-10: git hook は既定で置かない方針になり、その repo の pre-commit から lint を外した
-#  結果、存在だけを見る旧判定では pnpm lint に対して嘘の案内を出していた)。
 precommit_hook_file() {
   local hooks_dir root
   root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1

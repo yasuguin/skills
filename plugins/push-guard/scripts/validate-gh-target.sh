@@ -2,15 +2,8 @@
 # PreToolUse hook (matcher: Bash): gh の書き込み(issue・PR・release・label を作る・書き換える・閉じる)は、
 # 向き先が自分の repo だと決められるときだけ通す。
 #
-# 2026-11-03、fork の repo(origin が自分、upstream が他人の公開 repo)で `gh issue create` を -R なしで打ち、
-# 非公開の検討メモが upstream の公開 repo に issue として出た。gh は既定の repo(gh repo set-default)が無いと
-# upstream の remote を選び、他人の issue は作った本人でも消せない。gh の remote の選び方は help に書かれていないので
-# 当てにせず、次のどれかで向き先が決まり、その owner が gh-write-owners.txt にあるときだけ通す:
-#   1. -R / --repo の明示
-#   2. gh repo set-default の既定(git config remote.<name>.gh-resolved = base)
-#   3. remote が 1 つだけ
-# 決められない・他人の repo なら、止め方は引数で決める(ask: Claude Code、deny: Codex。validate-push.sh と同じ)。
-# repo は cwd で決める。cd を挟むなど cwd で決められない書き方は、-R が無ければ止める。
+# gh は既定の repo（gh repo set-default）が無いと upstream の remote を選ぶ。その選び方は help に書かれていないので当てにしない。
+# 他人の公開 repo に出た issue は、作った本人でも消せない。
 # macOS 標準の bash 3.2 で動くよう、bash 4 以降の構文は使わない。
 
 DECISION="${1:-ask}"
@@ -34,15 +27,39 @@ slug_of_url() {
   printf '%s' "$1" | sed -E 's#\.git$##; s#^.*[:/]([^/:]+/[^/]+)$#\1#'
 }
 
-# gh の書き込みがちょうど 1 本のときだけ、その 1 本から -R を読む。2 本以上だと、どの -R がどの書き込みのものか決められない
-# (2 本目が -R 無しで upstream に向く)ので、向き先を決めず確認に回す。
+# gh の書き込みは 1 本ずつ、その中の -R を読む(別の書き込みの -R を流用すると、-R 無しの 2 本目が upstream に向く)。
+# 1 本だけで -R が無いときに限り、cwd の既定の repo・ただ 1 つの remote で決める。
 WRITE_SEGMENT='(^|[[:space:];&|(])gh[[:space:]]+(issue|pr|release|label)[[:space:]]+(create|comment|edit|close|reopen|delete|transfer|lock|unlock|pin|unpin|merge|review|ready|upload|develop)($|[[:space:]][^;&|]*)'
 SEGMENTS=$(printf '%s' "$MATCH" | grep -oE "$WRITE_SEGMENT")
 SLUG=""
 HOW="-R の指定"
+owned() { [ -f "$OWNERS" ] && grep -v '^#' "$OWNERS" | grep -Fxq -- "${1%%/*}"; }
+repo_of_segment() {
+  V=$(printf '%s' "$1" | grep -oE '(-R|--repo)([[:space:]]+|=)[^[:space:];&|]+' | tail -n 1 | sed -E 's#^(-R|--repo)([[:space:]]+|=)##')
+  # -R $R・-R ${R} は、同じコマンドの引用符なしの代入 R=<owner>/<repo> で決める。値の違う代入が 2 つ以上なら決めない。
+  NAME=$(printf '%s' "$V" | sed -nE 's#^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$#\1#p')
+  if [ -n "$NAME" ]; then
+    V=$(printf '%s' "$MATCH" | grep -oE "(^|[[:space:];&|(])$NAME=[^[:space:];&|]+" | sed -E "s#^.*$NAME=##" | sort -u)
+    [ "$(printf '%s\n' "$V" | wc -l | tr -d ' ')" = "1" ] || V=""
+    case "$V" in *'$'*|*'`'*) V="" ;; esac
+  fi
+  slug_of_url "$V"
+}
+# 2 本以上でも、どの書き込みにも自分の repo への -R があれば、向き先はすべて決まっているので通す。
+# 1 本でも -R が無ければ向き先を決めず、他人の repo があればその repo を示して確認に回す。
+if [ "$(printf '%s\n' "$SEGMENTS" | wc -l | tr -d ' ')" != "1" ]; then
+  ALL_OWNED=1
+  while IFS= read -r SEG; do
+    S=$(repo_of_segment "$SEG")
+    if [ -z "$S" ]; then SLUG=""; ALL_OWNED=0; break; fi
+    owned "$S" || { SLUG="$S"; ALL_OWNED=0; }
+  done <<EOF
+$SEGMENTS
+EOF
+  [ "$ALL_OWNED" = 1 ] && exit 0
+fi
 if [ "$(printf '%s\n' "$SEGMENTS" | wc -l | tr -d ' ')" = "1" ]; then
-  SLUG=$(printf '%s' "$SEGMENTS" | grep -oE '(-R|--repo)([[:space:]]+|=)[^[:space:];&|]+' | tail -n 1 | sed -E 's#^(-R|--repo)([[:space:]]+|=)##')
-  SLUG=$(slug_of_url "$SLUG")
+  SLUG=$(repo_of_segment "$SEGMENTS")
 
   if [ -z "$SLUG" ] && printf '%s' "$MATCH" | grep -Eq '^[[:space:]]*gh[[:space:]][^;&|]*$' && [ -n "$CWD" ]; then
     REMOTE=$(git -C "$CWD" config --get-regexp '^remote\..*\.gh-resolved$' 2>/dev/null | awk '$2 == "base" { sub(/^remote\./, "", $1); sub(/\.gh-resolved$/, "", $1); print $1; exit }')

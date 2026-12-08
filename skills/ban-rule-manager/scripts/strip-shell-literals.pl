@@ -3,8 +3,8 @@
 # 除くのは heredoc の本文と引用符 ('...' "..." $'...') の中身。危険パターンを説明する commit
 # メッセージや grep の検索語が、コマンドとして照合されて止まるのを防ぐため。
 # シェルに渡される文字列は実行されるので残す: bash/sh/zsh -c の引数、eval の引数、bash/sh/zsh が
-# 受ける heredoc の本文、"$(...)" と `...` の中身。残した箇所の前後は空白にして、照合規則の
-# 単語境界 ([[:space:];&|]) に掛かるようにする。
+# 受ける heredoc の本文、"$(...)" と `...` の中身。残した中身の前には区切りの ; を置き、照合規則が
+# 中身の先頭をコマンドの先頭 ([;&|(] の直後) として扱えるようにする。
 # パイプで shell に流す文字列は引用符の中身も実行されうるため、加工せず元の文字列を返す。
 use strict;
 use warnings;
@@ -100,7 +100,7 @@ sub strip_literals {
             }
             if ($c eq '`') {
                 push @stack, { t => 'B', keep => $ctx->{keep}, seg => $i + 1, depth => 0 };
-                $out .= '` ';
+                $out .= '` ; ';
                 $i++;
                 next;
             }
@@ -118,7 +118,7 @@ sub strip_literals {
             my $keep   = ($ctx->{keep} || runs_shell($prefix)) ? 1 : 0;
             my $kind   = $ansi ? 'A' : $c eq "'" ? 'S' : 'D';
             push @stack, { t => $kind, keep => $keep, seg => 0, depth => 0 };
-            if    ($keep) { $out .= ' ' }
+            if    ($keep) { $out .= ' ; ' }
             elsif ($ansi) { $out .= "\$'" }
             else          { $out .= $c }
             $i += $ansi ? 2 : 1;
@@ -136,7 +136,7 @@ sub strip_literals {
             if ($t eq 'B') { pop @stack; $out .= ' `'; }
             else {
                 push @stack, { t => 'B', keep => $ctx->{keep}, seg => $i + 1, depth => 0 };
-                $out .= '` ';
+                $out .= '` ; ';
             }
             $i++;
             next;

@@ -28,43 +28,54 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-# 単価（USD / 100万トークン）。出典: https://platform.claude.com/docs/en/about-claude/pricing（2026-11-12 取得）
-# 並びは (入力, キャッシュ書き込み5分, キャッシュ書き込み1時間, キャッシュ読み, 出力)。
-# キャッシュ読みの倍率はモデルで違う（Fable 5.2・Fable 5.1 は 0.025x、Opus 5.5・Sonnet 5.5 は 0.05x、他は 0.1x）ので、倍率で計算せず表に持つ。
-PRICES: dict[str, tuple[float, float, float, float, float]] = {
-    "claude-fable-5-2": (8, 10, 16, 0.20, 40),
-    "claude-fable-5-1": (10, 12.50, 20, 0.25, 50),
-    "claude-mythos-5-1": (10, 12.50, 20, 0.25, 50),
-    "claude-fable-5": (10, 12.50, 20, 1, 50),
-    "claude-mythos-5": (10, 12.50, 20, 1, 50),
-    "claude-opus-5-5": (4, 5, 8, 0.20, 20),
-    "claude-opus-5": (5, 6.25, 10, 0.50, 25),
-    "claude-opus-4-8": (5, 6.25, 10, 0.50, 25),
-    "claude-opus-4-7": (5, 6.25, 10, 0.50, 25),
-    "claude-opus-4-6": (5, 6.25, 10, 0.50, 25),
-    "claude-opus-4-5": (5, 6.25, 10, 0.50, 25),
-    "claude-opus-4-1": (15, 18.75, 30, 1.50, 75),
-    "claude-opus-4": (15, 18.75, 30, 1.50, 75),
-    "claude-sonnet-5-5": (2, 2.50, 4, 0.10, 10),
-    "claude-sonnet-5": (2, 2.50, 4, 0.20, 10),
-    "claude-sonnet-4-6": (3, 3.75, 6, 0.30, 15),
-    "claude-sonnet-4-5": (3, 3.75, 6, 0.30, 15),
-    "claude-sonnet-4": (3, 3.75, 6, 0.30, 15),
-    "claude-haiku-5-5": (0.10, 0.125, 0.20, 0.01, 0.50),
-    "claude-haiku-4-5": (1, 1.25, 2, 0.10, 5),
-    "claude-haiku-3-5": (0.80, 1, 1.60, 0.08, 4),
+
+class Price(NamedTuple):
+    """単価（USD / 100万トークン）。"""
+
+    input: float
+    cache_write_5m: float
+    cache_write_1h: float
+    cache_read: float
+    output: float
+
+
+# 単価（USD / 100万トークン）。出典: https://platform.claude.com/docs/en/about-claude/pricing
+# キャッシュ読みの単価はモデルごとに違うので、倍率ではなく表に持つ。
+PRICES: dict[str, Price] = {
+    "claude-fable-5-2": Price(8, 10, 16, 0.20, 40),
+    "claude-fable-5-1": Price(10, 12.50, 20, 0.25, 50),
+    "claude-mythos-5-1": Price(10, 12.50, 20, 0.25, 50),
+    "claude-fable-5": Price(10, 12.50, 20, 1, 50),
+    "claude-mythos-5": Price(10, 12.50, 20, 1, 50),
+    "claude-opus-5-5": Price(4, 5, 8, 0.20, 20),
+    "claude-opus-5": Price(5, 6.25, 10, 0.50, 25),
+    "claude-opus-4-8": Price(5, 6.25, 10, 0.50, 25),
+    "claude-opus-4-7": Price(5, 6.25, 10, 0.50, 25),
+    "claude-opus-4-6": Price(5, 6.25, 10, 0.50, 25),
+    "claude-opus-4-5": Price(5, 6.25, 10, 0.50, 25),
+    "claude-opus-4-1": Price(15, 18.75, 30, 1.50, 75),
+    "claude-opus-4": Price(15, 18.75, 30, 1.50, 75),
+    "claude-sonnet-5-5": Price(2, 2.50, 4, 0.10, 10),
+    "claude-sonnet-5": Price(2, 2.50, 4, 0.20, 10),
+    "claude-sonnet-4-6": Price(3, 3.75, 6, 0.30, 15),
+    "claude-sonnet-4-5": Price(3, 3.75, 6, 0.30, 15),
+    "claude-sonnet-4": Price(3, 3.75, 6, 0.30, 15),
+    "claude-haiku-5-5": Price(0.10, 0.125, 0.20, 0.01, 0.50),
+    "claude-haiku-4-5": Price(1, 1.25, 2, 0.10, 5),
+    "claude-haiku-3-5": Price(0.80, 1, 1.60, 0.08, 4),
 }
 # Haiku 5.5 だけは、1回の入力（キャッシュ読み・書き込みを含む）が10万トークンを超えると、そのリクエスト全体が高い単価になる。
-HAIKU_55_LONG = (0.50, 0.625, 1, 0.05, 2.50)
+HAIKU_55_LONG = Price(0.50, 0.625, 1, 0.05, 2.50)
 HAIKU_55_THRESHOLD = 100_000
 # fast mode の入力・出力単価。キャッシュの倍率（5分 1.25x・1時間 2x・読み 0.05x）はこの上に掛かる。
 FAST = {"claude-fable-5-2": (16, 80, 0.025), "claude-opus-5-5": (8, 40, 0.05), "claude-opus-5": (10, 50, 0.1), "claude-opus-4-8": (10, 50, 0.1)}
 # inference_geo が us（US 限定推論）だと全種別に 1.1 倍が掛かる。
 US_GEO_MULTIPLIER = 1.1
 
-KINDS = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
+KINDS = Price._fields
 DATE_SUFFIX = re.compile(r"-\d{8}$")
 MAIN_AGENT = "main"
 UNKNOWN_AGENT = "subagent(不明)"
@@ -109,12 +120,12 @@ def token_counts(u: dict) -> dict[str, int]:
     }
 
 
-def unit_prices(model: str, tokens: dict[str, int], speed: str | None, geo: str | None) -> tuple[float, ...]:
+def unit_prices(model: str, tokens: dict[str, int], speed: str | None, geo: str | None) -> Price:
     if speed not in (None, "standard"):
         if speed != "fast" or model not in FAST:
             raise UnpricedUsage(f"{model} の speed={speed} の単価が単価表に無い")
         inp, out, read_ratio = FAST[model]
-        prices: tuple[float, ...] = (inp, inp * 1.25, inp * 2, inp * read_ratio, out)
+        prices = Price(inp, inp * 1.25, inp * 2, inp * read_ratio, out)
     elif model == "claude-haiku-5-5":
         prompt = tokens["input"] + tokens["cache_write_5m"] + tokens["cache_write_1h"] + tokens["cache_read"]
         prices = HAIKU_55_LONG if prompt > HAIKU_55_THRESHOLD else PRICES[model]
@@ -123,11 +134,11 @@ def unit_prices(model: str, tokens: dict[str, int], speed: str | None, geo: str 
     else:
         raise UnpricedUsage(f"単価表に無いモデル: {model}（scripts/api_cost.py の PRICES に公式の料金ページから足す）")
     if geo == "us":
-        prices = tuple(p * US_GEO_MULTIPLIER for p in prices)
+        prices = Price(*(p * US_GEO_MULTIPLIER for p in prices))
     return prices
 
 
-def priced_parts(message_model: str, u: dict) -> list[tuple[str, dict[str, int], tuple[float, ...]]]:
+def priced_parts(message_model: str, u: dict) -> list[tuple[str, dict[str, int], Price]]:
     """1つの応答を (モデル, トークン数, 単価) に分ける。
 
     advisor を使った応答は usage.iterations に executor の各回（type: message）と advisor の回
@@ -154,6 +165,8 @@ def iter_responses(projects_dir: Path):
     """
     latest: dict[tuple[str, str], tuple[Path, dict]] = {}
     for path in sorted(projects_dir.rglob("*.jsonl")):
+        if not path.is_file():
+            continue
         with path.open(encoding="utf-8", errors="replace") as f:
             for line in f:
                 if '"assistant"' not in line:
@@ -209,7 +222,8 @@ def analyze(projects_dir: Path, since: date, until: date, tz: ZoneInfo = ZoneInf
         project, session, agent = owner_of(path, projects_dir)
         response_cost = 0.0
         for model, tokens, prices in priced_parts(message["model"], message["usage"]):
-            for kind, price in zip(KINDS, prices):
+            for kind in KINDS:
+                price = getattr(prices, kind)
                 cost = tokens[kind] * price / 1_000_000
                 response_cost += cost
                 report.total += cost

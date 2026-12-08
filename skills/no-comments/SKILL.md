@@ -7,6 +7,8 @@ description: "コードのコメントを 1 つずつ仕分け、要らないも
 
 コメントで説明しなくても読めるコードにする。何をコメントに残すか、何を「復元できる」とみなすかの基準は `code-as-spec` の Workflow 1。仕分けの考え方は [pstack](https://github.com/cursor/plugins/tree/main/pstack) の `no-comments` と `comment-sicko`（MIT）に倣っている。
 
+整理を頼まれたら、狭い範囲であっても、そのコメントを書いた本人以外の subagent に仕分けを任せる。本人は自分の理由を正しいと考えて残しがちだからである。他の作業のついでに整えるだけなら、自分で仕分けてよい。
+
 範囲の既定は、依頼されたときは指定された範囲の全体、ほかの作業の途中なら変更するコードのコメントだけにする。repo 全体や数百ファイルなら、仕分けの基準を読んでから [references/wide-range.md](references/wide-range.md) に従う。
 
 ## 振り分けの基準

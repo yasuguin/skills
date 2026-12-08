@@ -9,7 +9,7 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 
 ## 入口
 
-- **その場の指摘**: 指摘された 1 件を手順 2 から進める。本筋の作業が続いている場合は「本筋と並列に回す」も確認する。
+- **その場の指摘**: 指摘された 1 件を手順 2 から進める。ユーザーの手編集を根拠にする場合は、他の作業をする前にその差分だけを単独で commit する。本筋の作業が続いている場合は「本筋と並列に回す」も確認する。
 - **振り返り**（`/kaizen` のみ、「振り返って」、セッションの指定）: 会話全体を手順 1 から進める。指定がなければ今の会話を読む。
 - **`/skill-doctor` の結果**: 未使用の skill を統合・削除の候補とし、手順 3 から進める。利用 0 回という理由だけでは消さない。手動入力専用のものや他から参照されるものは、先に呼び出し条件を見直す。
 
@@ -48,6 +48,7 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 - **どの作業でも毎回必要な短い方針**: AGENTS.md に入れる。skill に移しすぎて振る舞いが揺れているものも、ここへ戻す。
 - **探す手間**: AGENTS.md の参照ガイドに、場所を示す 1 行を足す。
 - **コストの高いツールの呼び出し**: skill の `scripts/` か CLI にする（`cli-creator`）。
+- **repo の設計判断**: 検査やコミット本文だけでは足りないものに限って、その repo の ADR にする（`code-as-spec`）。
 - **見えなかった情報**: ログの出力先、MCP、permissions を直す。
 - **行動を変えていない指示、増えすぎた文章**: 消す。まとめて減らすなら `no-prose` を使う。
 
@@ -64,10 +65,9 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 
 - 配備先のコピーではなく、正本を直す。
 - 1 行の追記で終えず、同じ節を読み直して節ごと書き直す。足した分だけ、古い記述や重複を削る。
-- 個別の事例を、応用できる「この場面ではこうする」に言い換える。元の事例を当てはめ、防ぎたかった失敗を防げるか確かめる。具体例は、その skill の references か evals に置く。
-- 文章は `writing-for-agents` に従う。実害が出た見落としは eval にする。形式は [references/eval-formats.md](references/eval-formats.md) に従う。
+- 個別の事例を、他でも使える「この場面ではこうする」という形に言い換える。元の事例を当てはめ、防ぎたかった失敗を防げるか確かめる。具体例は、その skill の references か evals に置き、`kaizen` には溜めない。
+- 文章は `writing-for-agents` に従う。実害が出た見落としと、定着させたい良い進め方は eval にする。早く終えすぎた失敗には、中断する条件と完了の条件の両方を書く。形式は [references/eval-formats.md](references/eval-formats.md) に従う。
 - skill の改名では旧名の別名を作らず、参照をすべて新しい名前に書き換える。
-- ユーザーの手編集を根拠に直すなら、その差分を先に単独で commit する。
 
 ### 6. 初めて読む人として読み直す
 
@@ -99,7 +99,7 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 - `writing-for-agents`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill writing-for-agents`
 - `skill-creator`（[anthropics/skills](https://github.com/anthropics/skills)）: `npx skills@latest add anthropics/skills --skill skill-creator`
 - `correct`・`no-prose`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill correct --skill no-prose`
-- `cli-creator`・`principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill cli-creator --skill principle-single-source-of-truth`
+- `cli-creator`・`code-as-spec`・`principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill cli-creator --skill code-as-spec --skill principle-single-source-of-truth`
 
 ## 出典
 

@@ -132,7 +132,7 @@ docs が必要な場合は作成する。ただし、次のいずれかに限定
 
 名前で呼ぶだけで、本文は写していない。入っていなければ入れる。
 
-- `domain-modeling`・`grilling`・`grill-with-docs`・`to-spec`・`to-tickets`・`wayfinder`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill domain-modeling --skill grilling --skill grill-with-docs --skill to-spec --skill to-tickets --skill wayfinder`
+- `domain-modeling`・`to-spec`・`to-tickets`・`wayfinder`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill domain-modeling --skill to-spec --skill to-tickets --skill wayfinder`
 - `correct`・`no-prose`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill correct --skill no-prose`
 - `no-docs`・`no-comments`（この repo）: `npx skills@latest add yasuguin/skills --skill no-docs --skill no-comments`
 - `principle-keep-why-in-history`・`principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill principle-keep-why-in-history --skill principle-single-source-of-truth`

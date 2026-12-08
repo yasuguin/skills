@@ -2,7 +2,7 @@
 
 この repo の中身は、正本の場所が 2 通りある。
 
-- **この repo が正本**: 版の管理（`package.json`・`pnpm-lock.yaml`・`.changeset/`・`CHANGELOG.md`・`.github/`・`scripts/`・`.gitignore`）と、`skills/` のうち `grill-visual`・`agent-orchestrate`・`tmux-messenger`・`cli-creator`・`code-as-spec`・`just-ask`・`ask-me`・`test-human-walkthrough`、`tests/`、この `AGENTS.md`。ここで直して PR で入れる。
+- **この repo が正本**: 版の管理（`package.json`・`pnpm-lock.yaml`・`.changeset/`・`CHANGELOG.md`・`.github/`・`scripts/`・`.gitignore`）と、`skills/` のうち `grill-visual`・`agent-orchestrate`・`tmux-messenger`・`cli-creator`・`ask-me`・`test-human-walkthrough`、`tests/`、この `AGENTS.md`。ここで直して PR で入れる。
 - **別の repo から書き出しているもの**: 上以外のすべて（ほかの `skills/`、`plugins/`、`.claude-plugin/`、`README.md`、`README.ja.md`、`LICENSE`）。次の書き出しで丸ごと上書きされるので、ここでは編集しない。
 
 ## 変更の入れ方

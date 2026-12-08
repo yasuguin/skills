@@ -27,11 +27,13 @@ npx skills@latest add yasuguin/skills --skill grill-visual
 - **[ask-me](skills/ask-me)**: エージェントが聞きたいことを長い文章にまとめて返してきたとき、その問いを 1 論点 1 問の質問カードに分け直させます。全部を読んで答えを組み立てる手間をなくし、選ぶだけで答えられるようにするためのものです。
 - **[ban-rule-manager](skills/ban-rule-manager)**: 「〜は使わない」という決まりを文章で頼まず、Claude Code の PreToolUse hook で止めます。禁止の内容は JSON の registry に書くだけで、hook のエンジンは同梱しています。hook を入れる前のコードや、ほかのエージェントが書いたコードを遡ってスキャンする script も付いています。`jq` と `perl` が要ります。
 - **[cli-creator](skills/cli-creator)**: CLI を作る・直すときに、command の構成・`--help` の例・`--json`・失敗のヒントと終了コード・テストまでを、エージェントにも人にも使いやすい形にそろえます。
-- **[code-as-spec](skills/code-as-spec)**: 情報をコード・テスト・型・コミット本文・用語集・ADR のどこに置くかを決めます。仕様書は正本にせず、一時物として片付けます。
+- **[code-as-spec](skills/code-as-spec)**: 情報をコード・テスト・型・コミット本文・用語集・ADR のどこに置くかの基準です。今ある repo をその形に正す入口でもあり、no-docs・no-comments・no-prose を順に進めます。
 - **[grill-visual](skills/grill-visual)**: 質問を詰めていく途中で「読むより見た方が早い」問い（mockup・レイアウトの比較・ナビゲーションの構成・状態遷移図）が出たとき、localhost のブラウザに案を並べて、クリックで選んでもらいます。選んだ結果・案への補足・要素へのコメント・スライダーでの微調整が、そのままエージェントへの指示文になります。Node の標準機能だけで動き、外部へのリクエストはしません。
 - **[image-gen](skills/image-gen)**: 写真・図解・イラスト・アイコンを AI で作る、または既存の画像を直して差し替えます。`gemini-api` の CLI（Vertex AI も使える `gmn` でも可）で `gemini-nano-banana-2.1` を呼ぶか、codex の GPT Image に任せます。写真の AI 臭さを抑える工夫（黒つぶれを持ち上げるトーン補正、プロンプトのテンプレート）、緑背景を抜く透過素材、生成し直さずに色や余白だけを直す手順を持っています。`uv` が要ります。
-- **[just-ask](skills/just-ask)**: 編集せずに読むだけで答えるモード。「まず調査だけ」「まだ作業しないで」と言ったときに、実測で裏を取って短く答えます。
+- **[just-ask](skills/just-ask)**: 編集せずに読むだけで答えるモード。仕組みの質問はコードから（how）、理由の質問は commit や PR の記録から（why）答えます。
 - **[kaizen](skills/kaizen)**: 会話で起きた指摘・手戻り・繰り返しの修正を、次に起きない形へ変えます。その場の 1 件も、会話全体の振り返りも扱い、検査・skill・常時読む文書・道具のどこを直すかを決めて直します。
+- **[no-comments](skills/no-comments)**: コードのコメントを仕分け、理由はコミット本文へ、守らせたい制約は構造・型・lint・テストへ移して消します。
+- **[no-docs](skills/no-docs)**: 溜まった仕様書・計画・作業メモを棚卸しし、残すべき情報をテスト・型・コミット本文・用語集・ADR へ移して消します。
 - **[output-style-shindan](skills/output-style-shindan)**: Gemini で書き直した AGENTS.md・skill・docs が本当に好みかを確かめます。書き直し前と後をそれぞれ指示書にしてサブエージェントに同じお題へ答えさせ、左右を伏せた返事から選んでもらいます。溜めた好みは、Claude Code の output style や、文書を好みに直す output-style-doctor の skill にできます。`uv` と、`gemini-api` か `gmn` の CLI が要ります。
 - **[principle-keep-why-in-history](skills/principle-keep-why-in-history)**: なぜその実装かをコミット本文に残し、変更の前に履歴から読む原則です。
 - **[principle-single-source-of-truth](skills/principle-single-source-of-truth)**: 同じ判断・値・手順の持ち主を 1 つに決め、ほかからは名前で指す原則です。

@@ -31,7 +31,7 @@ REWRITE_PROMPT = SKILL_DIR / "references/rewrite-prompt.md"
 # (配備した写しに書くと配備し直しで消える環境や、公開版を更新しても記録と衝突させたくない環境のため)
 def records_dir() -> Path:
     return Path(os.environ.get("OUTPUT_STYLE_SHINDAN_DIR") or SKILL_DIR / "references").expanduser()
-# 返事の Markdown は CommonMark で読む。Python の markdown は、番号付きリストの中のコードブロックを地の文にし、番号も 1 に戻した（2026-11-30）
+# 返事の Markdown は CommonMark で読む。Python の markdown は、番号付きリストの中のコードブロックを地の文にし、番号も 1 に戻す。
 MD = MarkdownIt("commonmark", {"html": False}).enable("table")
 
 
@@ -221,7 +221,6 @@ def cmd_page(args):
     if missing:
         sys.exit(f"返事がまだ無い: {', '.join(missing)}")
     rng = random.Random(args.seed)
-    # 対応表がすでにあれば使い回す。作り直すたびに左右を混ぜ直すと、作り直す前のページで選んだ結果が読めなくなる（2026-11-30）
     key_file = round_dir / "key.tsv"
     kept = {}
     if key_file.exists():

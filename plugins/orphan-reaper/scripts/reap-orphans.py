@@ -1,22 +1,8 @@
 #!/usr/bin/env python3
 """終わった Claude Code セッションが置き去りにした孤児プロセスを片付ける。
 
-2026-10-29、テストランナーの強制終了で孤児になった dev server 2 本が、ポートも待ち受けずに 7 日間 CPU 100% を
-使い続けた。テストの書き方を全 repo で揃えるのは強制しきれないので、ユーザーレベルで後から確実に拾う。
-
-止めるのは次のすべてを満たすものだけ（ユーザー決定）:
-- PPID 1（親が終わって launchd に引き取られた）で自分の uid
-- Claude Code: 環境変数 CLAUDE_PID を持ち（Bash から起動された子孫。人がターミナルで起動したものには無い）、
-  そのセッションがもう居ない（pid の再利用は、セッションの方が後から起動していれば別物とみなす）
-- Codex: 環境変数 CODEX_THREAD_ID を持ち、その会話の記録（~/.codex/sessions/**/rollout-*-<thread>.jsonl）が
-  猶予の間更新されていない。Codex は子に PID を渡さず、会話は常駐の app-server の中にあってプロセスの生死で見られないため
-- pi: 環境変数 PI_SESSION_FILE（会話の記録）を持ち、そのファイルが猶予の間更新されていない
-- 起動から猶予（既定 15 分）がたっている（セッションの開き直しの間に巻き込まない）
-- TCP ポートを待ち受けていない（使っているかもしれない dev server は止めずに知らせるだけ）
-
-launchd（15 分ごと）と SessionStart から呼ぶ。1 回 ps 1 回と候補の環境変数の読み取りだけで、0.1〜0.3 秒。
-環境変数は macOS の KERN_PROCARGS2 で読む（`ps -E` は他プロセスの環境変数を出さない。Apple 署名のバイナリは
-環境変数が読めないが、対象の node などは読める）。
+Codex は子に PID を渡さず、会話は常駐の app-server の中にあってプロセスの生死では見られない。
+環境変数は macOS の KERN_PROCARGS2 で読む（`ps -E` は他プロセスの環境変数を出さない。Apple 署名のバイナリは環境変数が読めないが、対象の node などは読める）。
 """
 
 from argparse import ArgumentParser
@@ -117,13 +103,19 @@ def main():
     parser.add_argument("--codex-home", default=os.environ.get("CODEX_HOME", str(Path.home() / ".codex")))
     # テストがホストの実プロセスを拾わないよう、走査する uid を差し替える口
     parser.add_argument("--uid", type=int, default=None)
+    parser.add_argument("--app-dir", action="append", default=None, help="止めないアプリの置き場所（既定は /Applications と ~/Applications）")
     args = parser.parse_args()
+    app_dirs = tuple(d.rstrip("/") + "/" for d in (args.app_dir or ["/Applications", str(Path.home() / "Applications")]))
 
     me = args.uid if args.uid is not None else os.getuid()
     table = process_table()
     stopped, serving = [], []
     for pid, (ppid, uid, age, command) in table.items():
         if ppid != 1 or uid != me or age < args.min_age_minutes * 60:
+            continue
+        if command.startswith(app_dirs) and ".app/Contents/" in command:
+            # インストール済みのアプリ（VOICEVOX・ブラウザ・エディタ）は人が使うもの。止めると次のセッションで起動し直す往復になる。
+            # Playwright のブラウザも .app だが ~/Library/Caches の下にあるので、ここに当たらず止める対象に残る
             continue
         if "deliver_report.sh" in command:
             # 報告の courier は worker を待つ間 orchestrator の記録が止まるが、最大 8 時間待つ設計。

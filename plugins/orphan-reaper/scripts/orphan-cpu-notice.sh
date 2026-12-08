@@ -1,10 +1,4 @@
 #!/bin/bash
-# SessionStart: 親が終わって launchd（PPID 1）に引き取られたまま CPU を使い続けている開発用プロセスを知らせる。
-# 2026-10-29、ある repo の server-boot テストが spawn した `tsx src/api/server.ts` 2 本が、テストランナーの
-# 強制終了で孤児になり、ポートも待ち受けずに 7 日間 CPU 100% を使い続けた。Stop の点検は
-# そのセッション中に生まれた孤児しか見ないので、作ったセッションが終わった後の孤児は誰も見ていなかった。
-# ps を 1 回読むだけ（数十 ms）にして、毎ターン走る Stop には置かない。誤って止めると困るので kill はせず、
-# エージェントにユーザーへの提案を促すだけにする。
 set -u
 
 STATE="${ORPHAN_NOTICE_STATE_DIR:-$HOME/.local/state/agent-doctor}"
@@ -19,8 +13,7 @@ else
   table=$(ps -axo pid=,ppid=,uid=,time=,command= 2>/dev/null) || exit 0
 fi
 
-# launchd のジョブとして動くプロセス（LaunchAgents の常駐など）は孤児ではない。KeepAlive のジョブは止めても
-# 起こし直されるうえ、2026-11-11 には待ち受け中の Hermes gateway を止め忘れと誤って知らせ、止めさせてしまった
+# launchd のジョブ（KeepAlive など）は止めても起こし直されるため、孤児の候補から外す
 if [[ -n "${ORPHAN_NOTICE_LAUNCHD_FILE:-}" ]]; then
   jobs=$(cat "$ORPHAN_NOTICE_LAUNCHD_FILE")
 else

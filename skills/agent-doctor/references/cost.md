@@ -11,7 +11,7 @@ Claude Code の利用を API の定価に換算し、料金を押し上げてい
 2. 実行する。
 
    ```sh
-   uv run --no-project python -I scripts/api_cost.py --since 2026-10-01 --until 2026-10-28
+   uv run --no-project scripts/api_cost.py --since 2026-10-01 --until 2026-10-28
    ```
 
    - 今日を含む直近 N 日なら `--since`・`--until` の代わりに `--days 7`。
@@ -61,4 +61,4 @@ Claude Code の利用を API の定価に換算し、料金を押し上げてい
 - `speed: fast` は fast mode の単価、`inference_geo: us` は 1.1 倍で数える。
 - `subagents/` のログも含め、サブエージェントの分は親セッションに入れる。
 
-テストの実行: `uv run --no-project python -I -m unittest discover -s tests`
+テストの実行: `uv run --no-project -m unittest discover -s tests`

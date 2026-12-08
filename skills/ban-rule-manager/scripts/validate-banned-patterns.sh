@@ -1,24 +1,4 @@
 #!/bin/bash
-# PreToolUse hook: banned-pattern registry の汎用エンジン
-#
-# 第1引数でどちらのregistryを使うか切り替える。第2引数は registry のパスで、省略時はこのスクリプトと
-# 同じディレクトリの <mode>-banned-pattern.json。
-#   ui      -> 対象: Write/Edit/NotebookEditの書き込み内容 (拡張子でスコープ)
-#   command -> 対象: Bashコマンド文字列
-#
-# ルールの追加/編集はJSON編集のみで完結させ、このスクリプト自体は触らない運用にする
-# (ban-rule-manager skill 参照)。jq必須。無ければfail open (何もしない)。
-# command側のuiパターンをBashコマンド文字列に流用しない理由: `rg 'linear-gradient'` のような
-# 正規のgrep検索コマンド自体を誤検知でblockしてしまうため。UI系はcontentのみ、command系は
-# COMMANDのみを見る棲み分けを維持する。
-# rule の path_patterns は拡張子で表せない対象 (拡張子なしの Dockerfile、テストファイルだけ) を
-# パスの ERE で絞るために足した。extensions と併用したときは両方を満たすものだけを対象にする。
-# 全 deny パターンを 1 回の grep で照合し、当たらなければ即 exit する高速経路を持つ。
-# ルールごとに jq / grep を起動すると PreToolUse の全 Bash 呼び出しで待ちが積み上がるため。
-# 当たったときだけ従来のルール別評価に戻すので、allow の判定と評価順は変わらない。
-# command 側は照合前に strip-shell-literals.pl で引用符の中身と heredoc の本文を除く。説明文として
-# 書いた commit メッセージや grep の検索語が、コマンドとして止まるのを防ぐため。シェルに渡す文字列
-# (bash -c / eval の引数、bash が受ける heredoc の本文、"$(...)") は実行されるので除かない。
 
 MODE="$1"
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -148,8 +128,6 @@ if [[ "$MODE" == "ui" ]]; then
       | sed -E 's/^\*\*\* (Add|Update) File: //')
   else
     CONTENT="$CONTENT_RAW"
-    # Edit は足した行(old_string に同じ行が無い行)だけを見る。禁止は新規導入に対するもので、既存の行を含む塊を
-    # 直すだけで止まっていた(2026-11-26。ui-zero-offset-shadow で既存の shadow-sm の隣を直したとき)
     if [[ "$TOOL" == "Edit" && -n "$OLD_STRING" ]]; then
       CONTENT=$(printf '%s\n' "$CONTENT" | grep -vxF -f <(printf '%s\n' "$OLD_STRING") 2>/dev/null)
     fi
@@ -187,10 +165,6 @@ if [[ "$MODE" == "ui" ]]; then
   collect_deny "${SCOPED[@]}"
   none_denied "$CONTENT" "-qEi" && exit 0
 
-  # ルールごとに「deny に当たる行を grep -f で抜き出し、allow に当たる行を grep -v -f で除く」の 2 回で判定する。
-  # 以前は行 × パターンごとに grep を起動していて、当たりのある 154 行の e2e spec の Write で 1 万回を超え、
-  # PreToolUse が 600 秒のタイムアウトまで止まった（2026-10-27）。
-  # パターンが不正で grep -f が組めない（終了コード 2）ルールだけ、1 本ずつの照合に戻す。
   for i in "${SCOPED[@]}"; do
     deny=$(grep -v '^$' <<< "${RULE_DENY[i]}")
     allow=$(grep -v '^$' <<< "${RULE_ALLOW[i]}")

@@ -56,9 +56,8 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 
 ### 4. 決めてもらう
 
-- **その場の指摘**: 明示された依頼なら、確認せずに直す。確認するのは、直す先が曖昧なとき、既定にする案が 2 つ以上あるとき、今回だけか今後もかが分からないときだけにする。確認は 1 回にまとめ、推奨案を添える。
+- **その場の指摘**: 明示された依頼なら、確認せずに直す。直す先、既定にする案、今回だけか今後もかの判断が残ったときだけ、`principle-ask-only-decisions` に従って聞く。
 - **振り返り**: 採用（問題・直し方・行き先）、見送り（理由）、後回しに分けて示し、直すものを選んでもらう。
-- **同じ種類の確認を止められたら**: 確認を増やさず、「どの条件なら既定で進めてよいか」を書く。
 - skill の改名・archive と AGENTS.md の方針変更は、必ず承認を取る。
 
 ### 5. 直す
@@ -99,7 +98,7 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 - `writing-for-agents`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill writing-for-agents`
 - `skill-creator`（[anthropics/skills](https://github.com/anthropics/skills)）: `npx skills@latest add anthropics/skills --skill skill-creator`
 - `correct`・`no-prose`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill correct --skill no-prose`
-- `cli-creator`・`code-as-spec`・`principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill cli-creator --skill code-as-spec --skill principle-single-source-of-truth`
+- `cli-creator`・`code-as-spec`・`principle-ask-only-decisions`・`principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill cli-creator --skill code-as-spec --skill principle-ask-only-decisions --skill principle-single-source-of-truth`
 
 ## 出典
 

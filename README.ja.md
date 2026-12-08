@@ -35,6 +35,7 @@ npx skills@latest add yasuguin/skills --skill grill-visual
 - **[no-comments](skills/no-comments)**: コードのコメントを仕分け、理由はコミット本文へ、守らせたい制約は構造・型・lint・テストへ移して消します。
 - **[no-docs](skills/no-docs)**: 溜まった仕様書・計画・作業メモを棚卸しし、残すべき情報をテスト・型・コミット本文・用語集・ADR へ移して消します。
 - **[output-style-shindan](skills/output-style-shindan)**: Gemini で書き直した AGENTS.md・skill・docs が本当に好みかを確かめます。書き直し前と後をそれぞれ指示書にしてサブエージェントに同じお題へ答えさせ、左右を伏せた返事から選んでもらいます。溜めた好みは、Claude Code の output style や、文書を好みに直す output-style-doctor の skill にできます。`uv` と、`gemini-api` か `gmn` の CLI が要ります。
+- **[principle-ask-only-decisions](skills/principle-ask-only-decisions)**: 調べるか動かせば分かることは自分で確かめ、ユーザーにしか決められない判断だけを、推奨を添えて聞く原則です。
 - **[principle-keep-why-in-history](skills/principle-keep-why-in-history)**: なぜその実装かをコミット本文に残し、変更の前に履歴から読む原則です。
 - **[principle-single-source-of-truth](skills/principle-single-source-of-truth)**: 同じ判断・値・手順の持ち主を 1 つに決め、ほかからは名前で指す原則です。
 - **[test-human-walkthrough](skills/test-human-walkthrough)**: 架空のユーザーになって、Web アプリ（claude-in-chrome）や macOS のアプリを一操作ずつ触り、気になる点を根拠と証拠付きで報告する探索的テストです。

@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} — 動画まとめ</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..700&family=Noto+Sans+JP:wght@400..700&display=swap');
+  :root {
+    --bg: #f6f6f4; --surface: #fff; --text: #1d1d1f; --sub: #45454a; --muted: #6b6b70;
+    --line: #e2e2de; --accent: #e8c21a; --accent-soft: #fdf8e2; --link: #2456c7;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Google Sans Flex', 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    line-height: 1.95; font-size: 16px; letter-spacing: .01em; }
+  a { color: var(--link); }
+  /* 本文の右に目次兼マップを置く 2 カラム。目次は画面の右端に寄せ、本文は残りの幅の中央に置く。
+     幅が足りない画面では 1 カラムにして目次を 3行まとめの下へ */
+  .page { padding: 0 64px; display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px; column-gap: 80px;
+    grid-template-areas: "hero map" "main map" "foot map"; }
+  header.hero, main, footer, .minimap { width: 100%; max-width: 800px; justify-self: center; }
+  header.hero { grid-area: hero; }
+  main { grid-area: main; min-width: 0; }
+  footer { grid-area: foot; }
+
+  /* ヒーロー */
+  header.hero { padding: 80px 0 48px; }
+  .hero h1 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.45; margin: 0 0 20px; }
+  .meta { color: var(--muted); font-size: 14px; line-height: 1.8; }
+  /* 3行まとめを先に全幅で置き（開いた直後の画面で読める）、ヒーロー画像はその下に置く */
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 32px; }
+  .hero-img { border-radius: 14px; width: 100%; display: block; cursor: zoom-in; }
+  .read-time { color: var(--text); font-weight: 700; }
+  .meta { display: flex; flex-wrap: wrap; }
+  .meta-item:not(:first-child)::before { content: '・'; margin: 0 6px; color: #b5b5b0; }
+  /* 折り返した行の頭には区切りを出さない（どれが行頭かは script が実測して付ける） */
+  .meta-item.line-start::before { content: none; }
+
+  /* 3行まとめ */
+  .tldr { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 32px 36px; }
+  .tldr h2 { margin: 0 0 8px; font-size: 20px; }
+  /* 各行は「太字の見出し 1 行 + 補足」。見出しだけ拾い読みしても要点が入るようにし、行の間は細線で区切る */
+  .tldr ol { list-style: none; margin: 0; padding: 0; counter-reset: t; }
+  /* li を grid にすると <strong> などのインライン要素が別セルに割れるので、番号は絶対配置で置く */
+  .tldr li { --pt: 18px; counter-increment: t; position: relative; padding: var(--pt) 0 var(--pt) 48px; border-top: 1px solid var(--line); }
+  .tldr li:first-child { --pt: 12px; border-top: 0; }
+  .tldr li:last-child { padding-bottom: 0; }
+  .tl-head { display: block; font-size: 18px; font-weight: 700; line-height: 1.6; }
+  .tl-body { display: block; margin-top: 6px; font-size: 15.5px; line-height: 1.85; color: var(--sub); }
+  /* 番号は見出し 1 行目の縦の中心に合わせる（行の高さ 28.8px、番号 32px） */
+  .tldr li::before { content: counter(t); position: absolute; left: 0; top: calc(var(--pt) - 1.6px); width: 32px; height: 32px; border-radius: 50%;
+    background: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+
+  /* 動画を見るべきかの判断欄 */
+  .verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+  .verdict > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px 28px; }
+  .verdict h3 { font-size: 16px; line-height: 1.6; margin: 0 0 12px; }
+  .verdict ul { padding-left: 1.2em; margin: 0; font-size: 15.5px; line-height: 1.85; }
+  .verdict li { margin: 0 0 8px; }
+  .verdict li:last-child { margin-bottom: 0; }
+
+  /* 目次兼マップ（hono.dev 風のミニ目次）。各項目に開始時刻を出し、現在地は左の縦線と太字で示す */
+  .minimap { grid-area: map; justify-self: stretch; align-self: start; position: sticky; top: 32px; margin-top: 80px;
+    max-height: calc(100vh - 64px); overflow-y: auto; overflow-x: hidden; }
+  .mm-title { font-size: 12px; font-weight: 700; color: var(--muted); margin: 0 0 12px; }
+  .minimap ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+  /* 項目名はページ内のセクションへ、時刻は元動画のその位置へ（別リンク） */
+  .minimap li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px;
+    margin-left: -1px; padding: 7px 0 7px 14px; border-left: 2px solid transparent; }
+  .mm-link { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; line-height: 1.6; text-decoration: none; }
+  .mm-link:hover { color: var(--text); }
+  .minimap li.active { border-left-color: var(--text); }
+  .minimap li.active .mm-link { color: var(--text); font-weight: 700; }
+  .mm-time { flex: none; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-decoration: none; }
+  .mm-time:hover { color: var(--link); text-decoration: underline; }
+  /* セクションが動画の中で占める長さ（最長のセクションを 100% とした相対値） */
+  /* その話題が動画の何分ぶんか。hover で動画全体に占める割合を出す */
+  .mm-dur { flex: none; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; cursor: help; }
+
+  /* 元動画へのタイムスタンプのツールチップ。hover と keyboard focus で 300ms 遅れて出す（ちらつき防止） */
+  [data-tip] { position: relative; }
+  [data-tip]::after { content: attr(data-tip); position: absolute; z-index: 20; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff; font-size: 12px; font-weight: 400; line-height: 1.5; white-space: nowrap;
+    padding: 4px 8px; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity .12s; }
+  [data-tip]:focus-visible::after { opacity: 1; transition-delay: .3s; }
+  /* タッチ端末では hover が貼り付いて消えなくなるので、hover で出すのはマウスのある端末だけ */
+  @media (hover: hover) { [data-tip]:hover::after { opacity: 1; transition-delay: .3s; } }
+  /* 図のキャプションは枠（overflow: hidden）で切れないよう、上に左揃えで出す */
+  [data-tip-side="top"]::after { top: auto; bottom: calc(100% + 6px); left: 0; transform: none; }
+  /* 目次はスクロール領域なので下に出すと切れる。時刻の左（項目名の上）に出す */
+  [data-tip-align="end"]::after { left: auto; right: 0; transform: none; }
+  [data-tip-side="left"]::after { top: 50%; left: auto; right: calc(100% + 8px); transform: translateY(-50%); }
+
+  /* セクション。スクショは重要度で wide / split / row を使い分ける */
+  section { padding: 88px 0; border-top: 1px solid var(--line); }
+  section:first-of-type { border-top: 0; }
+  /* 見出しは左、元動画の時刻とコピーは右肩に固定。右肩の高さを見出し 1 行目の行の高さに合わせ、縦の中心を揃える */
+  .sec-head { --h2-size: 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: start; }
+  .sec-head h2 { position: relative; font-size: var(--h2-size); line-height: 1.5; margin: 0; }
+  .sec-tools { display: flex; align-items: center; gap: 8px; height: calc(var(--h2-size) * 1.5); }
+  /* 見出しの左に出る # 。押すとセクションへの URL をコピーし、# 自身を ✓ に変えて結果を示す */
+  /* 見出しが折り返しても 1 行目の頭に置く（縦位置は 1 行目の行の中心 = 行の高さ 1.5 の半分） */
+  .h-anchor { position: absolute; right: 100%; top: calc(var(--h2-size) * .75); transform: translateY(-50%); margin-right: 8px;
+    display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
+    color: var(--muted); font-size: 25px; font-weight: 400; text-decoration: none; opacity: 0; transition: opacity .12s; }
+  .h-anchor:hover { color: var(--text); background: var(--line); }
+  .sec-head:hover .h-anchor, .h-anchor:focus-visible, .h-anchor[data-state] { opacity: 1; }
+  .h-anchor svg { width: 22px; height: 22px; }
+  .time { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; font-size: 13px; line-height: 1; color: var(--muted);
+    text-decoration: none; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .time:hover { color: var(--link); border-color: var(--link); }
+  .lead { font-size: 18px; line-height: 1.9; color: var(--sub); margin: 20px 0 36px; }
+  .text > :first-child { margin-top: 0; }
+  .text > :last-child { margin-bottom: 0; }
+  p { margin: 0 0 20px; }
+  ul.points { padding-left: 1.3em; margin: 0 0 24px; }
+  ul.points li { margin: 0 0 14px; }
+  ul.points li::marker { color: var(--muted); }
+  /* split: 本文と直接対応する1枚を横に置き、読み進めても横に残す */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; align-items: start; }
+  .split > figure { position: sticky; top: 32px; }
+  /* wide: セクションの主役の1枚を全幅で */
+  .shot-wide { margin-top: 48px; }
+  /* row: 補足の複数枚を下に並べる */
+  .shots-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-top: 40px; }
+  figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  figure img { width: 100%; display: block; cursor: zoom-in; }
+  figcaption { font-size: 13px; line-height: 1.7; color: var(--muted); padding: 10px 14px 12px; }
+  figcaption a { color: var(--muted); }
+  .quote { background: var(--accent-soft); border: 1px solid #efe3b0; border-radius: 12px; padding: 20px 24px; margin: 28px 0; font-size: 16.5px; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface); font-size: 15px; line-height: 1.8; margin: 8px 0 28px; border-radius: 12px; overflow: hidden; }
+  th, td { border: 1px solid var(--line); padding: 14px 16px; text-align: left; vertical-align: top; }
+  th { background: #fafaf8; white-space: nowrap; }
+
+  footer { padding: 48px 0 80px; color: var(--muted); font-size: 13px; line-height: 1.9; border-top: 1px solid var(--line); }
+  /* コピー・共有。結果はトーストを使わず、ボタン自身のアイコンと文言を 2 秒だけ差し替えて示す */
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .act-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--surface); color: var(--sub); font: inherit; font-size: 13.5px; line-height: 1; cursor: pointer; }
+  .act-btn:hover { color: var(--text); border-color: #cfcfca; }
+  .act-btn svg, .sec-copy svg { width: 16px; height: 16px; flex: none; }
+  .sec-copy { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; align-self: center; }
+  .sec-copy:hover { color: var(--text); }
+  .act-btn[data-state="copied"], .sec-copy[data-state="copied"] { color: var(--text); }
+  .table-wrap { overflow-x: auto; margin: 8px 0 28px; border-radius: 12px; }
+  .table-wrap > table { margin: 0; }
+  .fab-toc { display: none; }
+
+  .fixes { margin-bottom: 28px; }
+  .fixes-title { font-weight: 700; color: var(--sub); margin-bottom: 8px; }
+  .fixes table { font-size: 13px; line-height: 1.7; margin: 0; max-width: 560px; }
+  .fixes th, .fixes td { padding: 6px 12px; }
+
+  /* 画像の拡大表示。左右キー・ボタンで順に送り、キャプションと時刻リンクも出す */
+  dialog#lb { border: 0; padding: 0; margin: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; background: transparent; }
+  dialog#lb[open] { display: grid; place-items: center; }
+  dialog#lb::backdrop { background: rgba(0,0,0,.86); }
+  .lb-body { max-width: min(1280px, 86vw); }
+  .lb-body img { display: block; max-width: 100%; max-height: 80vh; margin: 0 auto; border-radius: 8px; }
+  .lb-cap { color: #d6d6d2; font-size: 14px; line-height: 1.7; margin-top: 12px; text-align: center; min-height: 1.7em; }
+  .lb-cap a { color: #fff; }
+  .lb-count { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); color: #b5b5b0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .lb-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border: 0; border-radius: 50%;
+    background: rgba(255,255,255,.14); color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .lb-nav:hover { background: rgba(255,255,255,.26); }
+  .lb-nav svg { width: 24px; height: 24px; }
+  .lb-prev { left: 24px; } .lb-next { right: 24px; }
+  .lb-nav[data-tip]::after { background: #fff; color: var(--text); }
+
+  @media (max-width: 1280px) {
+    /* 見出しの左に出る # の置き場を残す */
+    .page { padding: 0 32px 0 56px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "map" "main" "foot"; }
+    /* 狭い画面では追従させず、折り返したボタンとして 1 回だけ置く */
+    .minimap { position: static; margin: 0; max-height: none; overflow: visible; justify-self: center; }
+    .minimap ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; border-left: 0; }
+    .minimap li { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+      flex-wrap: nowrap; align-items: center; }
+    .mm-link { color: var(--sub); min-width: 0; line-height: 1.5; }
+  }
+  @media (max-width: 900px) {
+    .page { padding: 0 20px; }
+    /* hover の無いタッチ端末幅では # を出さない（左端に置き場も無い） */
+    .h-anchor { display: none; }
+    section { padding: 64px 0; }
+    .split { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .split > figure { position: static; }
+    .hero-grid, .verdict { grid-template-columns: minmax(0, 1fr); }
+    header.hero { padding: 48px 0 32px; }
+    .hero h1 { font-size: 25px; }
+    /* メタ情報は項目ごとに区切り、読む時間をチップで強調する */
+    .meta { gap: 4px 14px; }
+    .meta-item:not(:first-child)::before { content: none; }
+    .meta-read { flex-basis: 100%; order: -1; margin-bottom: 4px; }
+    .meta-read .read-time { display: inline-block; padding: 6px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+    /* コピー・共有はタップしやすい等幅のボタンにする */
+    .actions { margin-top: 20px; }
+    .act-btn { flex: 1 1 0; height: 44px; justify-content: center; font-size: 14px; }
+    .act-resume { flex-basis: 100%; }
+    .tldr li::before { width: 26px; height: 26px; font-size: 13px; top: calc(var(--pt) + .6px); }
+    .tl-head { font-size: 16.5px; }
+    .tl-body { font-size: 15px; }
+    .verdict a { white-space: nowrap; }
+    .tldr { padding: 22px 20px; }
+    .tldr li { padding-left: 38px; }
+    .verdict > div { padding: 20px; }
+    /* 見出しに全幅を使わせ、時刻とコピーは見出しの下の行に置く */
+    .sec-head { --h2-size: 21px; grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+    .sec-tools { height: auto; }
+    .time { height: 36px; padding: 0 12px; }
+    .sec-copy { width: 36px; height: 36px; }
+    .lead { font-size: 16.5px; margin: 14px 0 24px; }
+    th { white-space: normal; }
+    table { font-size: 14px; }
+    th, td { padding: 8px 10px; }
+    .shot-wide { margin-top: 32px; }
+    /* 補足の画像は縦に積まず、横スワイプで送る（次の 1 枚が少し見えるので続きがあると分かる） */
+    .shots-row { display: flex; gap: 12px; margin: 28px -20px 0 0; padding-right: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    .shots-row > figure { flex: 0 0 84%; scroll-snap-align: start; }
+    .shots-row > figure:only-child { flex-basis: 100%; }
+    footer { padding-bottom: 96px; }
+    /* 長い文の入った表は、行ごとのカードにする（1 列目を見出し、他の列は列名を添える） */
+    .table-wrap.stack { background: var(--surface); border: 1px solid var(--line); }
+    .stack table, .stack tbody, .stack tr, .stack td { display: block; width: 100%; border: 0; }
+    .stack tr:first-child { display: none; }
+    .stack tr { padding: 14px 16px; border-top: 1px solid var(--line); }
+    .stack tr:nth-child(2) { border-top: 0; }
+    .stack td { padding: 0; font-size: 15px; line-height: 1.8; }
+    .stack td:first-child { font-weight: 700; margin-bottom: 4px; }
+    .stack td:not(:first-child)[data-label]::before { content: attr(data-label) '：'; color: var(--muted); font-size: 13px; }
+    footer, .fixes { word-break: break-all; }
+    .lb-nav { width: 40px; height: 40px; background: rgba(255,255,255,.2); }
+    .lb-prev { left: 8px; } .lb-next { right: 8px; }
+  }
+  /* 目次が本文の上に 1 回だけ置かれる幅では、右下のボタンからいつでも目次へ戻れるようにする */
+  @media (max-width: 1280px) {
+    .fab-toc { display: grid; place-items: center; position: fixed; right: 16px; bottom: 16px; z-index: 30; width: 48px; height: 48px;
+      border: 0; border-radius: 50%; background: var(--text); color: #fff; cursor: pointer; }
+    .fab-toc svg { width: 22px; height: 22px; }
+    /* 右下のボタンから開く目次（浮遊 UI なので深めの影・大きめの角丸・極薄の境界線） */
+    .toc-pop { position: fixed; right: 16px; bottom: 76px; z-index: 31; width: max-content; min-width: 240px;
+      max-width: calc(100vw - 32px); max-height: min(70vh, 560px); overflow-y: auto; padding: 8px;
+      background: var(--surface); border: 1px solid rgba(0,0,0,.05); border-radius: 16px;
+      box-shadow: 0 12px 36px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.06); }
+    .toc-pop[hidden] { display: none; }
+    .pop-title { font-size: 12px; font-weight: 700; color: var(--muted); padding: 8px 12px 4px; }
+    .pop-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px;
+      color: var(--sub); text-decoration: none; white-space: nowrap; font-size: 14.5px; line-height: 1.4; }
+    .pop-item:hover { background: var(--bg); }
+    .pop-item.active { background: var(--bg); color: var(--text); font-weight: 700; }
+    .pop-label { flex: 1; }
+    .pop-dur, .pop-start { font-size: 12px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+  }
+
+  /* 印刷・PDF: 画面操作用の UI を隠し、図・表・カードの途中や見出しの直後で改ページしない */
+  @media print {
+    body { background: #fff; font-size: 11pt; line-height: 1.75; }
+    .page { display: block; padding: 0; }
+    header.hero, main, footer { max-width: none; }
+    .minimap, .actions, .fab-toc, .toc-pop, .sec-copy, .h-anchor, dialog, [data-tip]::after { display: none !important; }
+    header.hero { padding: 0 0 16px; }
+    section { padding: 24px 0; }
+    .sec-head, .lead { break-after: avoid; }
+    figure, table, .tldr li, .verdict > div, .quote, .stack tr { break-inside: avoid; }
+    .split { grid-template-columns: minmax(0, 1fr) 38%; gap: 24px; }
+    .split > figure { position: static; }
+    .shots-row { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; margin: 20px 0 0; padding: 0; }
+    .shots-row > figure { flex: none; }
+    .hero-img { width: auto; max-width: 100%; max-height: 9cm; }
+    .time { height: auto; padding: 0; border: 0; }
+    a { color: inherit; }
+    .tldr li::before, .read-time { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="page" data-duration="{{DURATION_SEC}}">
+
+<header class="hero">
+    <h1>{{TITLE}}</h1>
+    <div class="meta">{{CHANNEL}} ・ {{UPLOAD_DATE}} 公開 ・ {{DURATION}} ・ <span class="read-time"></span> ・ 元動画: <a href="{{URL}}">{{URL}}</a></div>
+
+    <div class="hero-grid">
+      <div class="tldr">
+        <h2>3行まとめ</h2>
+        <ol>
+          <li><strong class="tl-head">{{TLDR_HEAD_1}}</strong> <span class="tl-body">{{TLDR_BODY_1}}</span></li>
+          <li><strong class="tl-head">{{TLDR_HEAD_2}}</strong> <span class="tl-body">{{TLDR_BODY_2}}</span></li>
+          <li><strong class="tl-head">{{TLDR_HEAD_3}}</strong> <span class="tl-body">{{TLDR_BODY_3}}</span></li>
+        </ol>
+      </div>
+      <img class="hero-img" src="img/{{HERO_SEC}}.png" alt="">
+    </div>
+
+    <!-- 要約では伝わらない部分（実演・雰囲気・細かい図表）を時刻リンク付きで挙げる -->
+    <div class="verdict">
+      <div>
+        <h3>動画で見たいところ</h3>
+        <ul>
+          <li>{{WATCH_REASON}}（<a href="{{URL}}&t={{SEC}}s">{{START}}〜</a>）</li>
+        </ul>
+      </div>
+      <div>
+        <h3>このページで足りる人</h3>
+        <ul>
+          <li>{{SKIP_REASON}}</li>
+        </ul>
+      </div>
+    </div>
+</header>
+
+<aside class="minimap" aria-label="目次">
+  <div class="mm-title">目次</div>
+  <ol>
+    <!-- セクションごとに1つ。ラベルは10字以内。元動画への開始時刻リンクは script がセクションの .time から足す -->
+    <li><a class="mm-link" href="#s1">{{TOC_LABEL}}</a></li>
+  </ol>
+</aside>
+
+<main>
+
+<!-- ↓ セクションの型。話題ごとに繰り返す。
+     .lead はそのセクションの結論を1文で。points / table / quote は内容に合うものだけ使う。
+     スクショは重要度で置き方を選ぶ（1セクションで組み合わせてよい。無ければ .text だけ）:
+       split     … 本文と直接対応する1枚。.text と figure を .split で包み、横に並べる
+       shot-wide … そのセクションの主役の1枚。本文の後に全幅で
+       shots-row … 補足の2〜4枚。本文の後に横並び（狭い画面では折り返す） -->
+<section id="s1">
+  <div class="sec-head">
+    <h2>{{SECTION_HEADING}}</h2>
+    <a class="time" href="{{URL}}&t={{START_SEC}}s">▶ {{START}}〜{{END}}</a>
+  </div>
+  <p class="lead">{{LEAD}}</p>
+  <div class="split">
+    <div class="text">
+      <ul class="points">
+        <li>{{POINT}}</li>
+      </ul>
+      <table>
+        <tr><th>{{COL}}</th><th>{{COL}}</th></tr>
+        <tr><td>{{CELL}}</td><td>{{CELL}}</td></tr>
+      </table>
+      <div class="quote">{{QUOTE}}（投稿者の発言を要約）</div>
+    </div>
+    <figure><img src="img/{{SEC4}}.png" alt=""><figcaption><a href="{{URL}}&t={{SEC}}s">{{MM_SS}}</a> {{CAPTION}}</figcaption></figure>
+  </div>
+  <figure class="shot-wide"><img src="img/{{SEC4}}.png" alt=""><figcaption><a href="{{URL}}&t={{SEC}}s">{{MM_SS}}</a> {{CAPTION}}</figcaption></figure>
+  <div class="shots-row">
+    <figure><img src="img/{{SEC4}}.png" alt=""><figcaption><a href="{{URL}}&t={{SEC}}s">{{MM_SS}}</a> {{CAPTION}}</figcaption></figure>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <!-- 自動字幕から補正した固有名詞。手動字幕で補正が無ければ .fixes ごと消す -->
+  <div class="fixes">
+    <div class="fixes-title">字幕から補正した表記</div>
+    <table>
+      <tr><th>字幕の表記</th><th>このページの表記</th></tr>
+      <tr><td>{{ASR_TEXT}}</td><td>{{FIXED_TEXT}}</td></tr>
+    </table>
+  </div>
+  このページは YouTube の字幕と動画のスクリーンショットをもとに作成した個人用の要約です。{{SUBTITLE_NOTE}}正確な情報は元動画を確認してください。<br>
+  元動画: {{URL}}
+</footer>
+
+</div>
+
+<dialog id="lb" aria-label="画像の拡大表示">
+  <div class="lb-count"></div>
+  <div class="lb-body"><img alt=""><div class="lb-cap"></div></div>
+  <button class="lb-nav lb-prev" type="button" aria-label="前の画像" data-tip="前の画像（←）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="lb-nav lb-next" type="button" aria-label="次の画像" data-tip="次の画像（→）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+</dialog>
+<script>
+  const toSec = t => t.split(':').reduce((acc, n) => acc * 60 + Number(n), 0);
+  const fmtMin = sec => sec >= 3600 ? `${Math.floor(sec / 3600)}時間${Math.round(sec % 3600 / 60)}分` : `${Math.round(sec / 60)}分`;
+
+  // メタ情報を「・」で項目に分ける。元動画の URL は長いので「YouTube で見る」に縮める
+  const meta = document.querySelector('.meta');
+  meta.innerHTML = meta.innerHTML.split(/\s*・\s*/).filter(x => x.trim())
+    .map(x => `<span class="meta-item${x.includes('read-time') ? ' meta-read' : ''}">${x.trim()}</span>`).join('');
+  meta.querySelectorAll('a[href*="youtube.com/watch"]').forEach(a => { a.textContent = 'YouTube で見る'; });
+  const markLineStarts = () => {
+    const els = [...meta.children];
+    els.forEach(el => el.classList.remove('line-start'));
+    els.forEach((el, i) => { if (i > 0 && el.offsetTop > els[i - 1].offsetTop + 2) el.classList.add('line-start'); });
+  };
+  addEventListener('resize', markLineStarts);
+  // 印刷は画面と幅が違い折り返し位置が変わるので、印刷向けレイアウトに切り替わったときも付け直す
+  matchMedia('print').addEventListener('change', markLineStarts);
+  document.fonts?.ready.then(markLineStarts);
+
+  // 画像の代替テキスト: スクショはキャプション、ヒーロー画像は動画タイトル
+  document.querySelectorAll('figure').forEach(f => {
+    const img = f.querySelector('img'), cap = f.querySelector('figcaption');
+    if (img && cap) img.alt = '動画の画面 ' + cap.textContent.trim().replace(/\s+/g, ' ');
+  });
+  const heroImg = document.querySelector('.hero-img');
+  if (heroImg) heroImg.alt = '動画の画面: ' + document.querySelector('.hero h1').textContent.trim();
+
+  // 動画の長さと、このページを読むのにかかる時間（日本語 約500字/分）
+  const duration = Number(document.querySelector('.page').dataset.duration) || 0;
+  const chars = (document.querySelector('header.hero').innerText + document.querySelector('main').innerText).replace(/\s/g, '').length;
+  document.querySelector('.read-time').textContent = `動画 ${fmtMin(duration)} → このページ 約${Math.max(1, Math.round(chars / 500))}分`;
+  markLineStarts();
+
+  // 目次の各項目に、対応するセクションの開始時刻（元動画へのリンク）を添えてマップにする
+  const items = new Map([...document.querySelectorAll('.minimap li')].map(li => [li.querySelector('.mm-link').hash.slice(1), li]));
+  items.forEach((li, id) => {
+    const time = document.getElementById(id)?.querySelector('.time');
+    if (!time) return;
+    const t = time.textContent.replace('▶', '').split('〜')[0].trim();
+    li.insertAdjacentHTML('beforeend', `<a class="mm-time" href="${time.href}" data-tip-side="left">${t}</a>`);
+  });
+
+  // 目次の各項目に、その話題が動画の何分ぶんかを出す（hover で全体に占める割合）
+  const spans = new Map();
+  items.forEach((li, id) => {
+    const range = document.getElementById(id)?.querySelector('.time')?.textContent.replace('▶', '').split('〜').map(x => x.trim());
+    if (range?.length !== 2) return;
+    const len = Math.max(0, toSec(range[1]) - toSec(range[0]));
+    spans.set(id, len);
+    const share = duration ? `動画全体の${Math.round(len / duration * 100)}%` : '';
+    const dur = document.createElement('span');
+    dur.className = 'mm-dur'; dur.textContent = fmtMin(len);
+    if (share) { dur.dataset.tip = share; dur.dataset.tipSide = 'left'; dur.setAttribute('aria-label', `${fmtMin(len)}、${share}`); }
+    const time = li.querySelector('.mm-time');
+    time ? time.before(dur) : li.append(dur);
+  });
+
+  // 元動画の特定時刻へのリンクにツールチップを付け、新しいタブで開く
+  document.querySelectorAll('a[href*="youtube.com/watch"][href*="t="]').forEach(a => {
+    a.dataset.tip = '元動画を見る';
+    if (a.closest('figcaption')) a.dataset.tipSide = 'top';
+  });
+  document.querySelectorAll('a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+
+  // 画像の拡大表示: ページ内の画像を順に送れる。キャプション（時刻リンク込み）も出す
+  const lb = document.getElementById('lb');
+  const shots = [...document.querySelectorAll('.hero-img, figure img')];
+  let at = 0;
+  const show = i => {
+    at = (i + shots.length) % shots.length;
+    const img = shots[at];
+    lb.querySelector('.lb-body img').src = img.src;
+    lb.querySelector('.lb-body img').alt = img.alt;
+    lb.querySelector('.lb-cap').innerHTML = img.closest('figure')?.querySelector('figcaption')?.innerHTML ?? '';
+    lb.querySelector('.lb-count').textContent = `${at + 1} / ${shots.length}`;
+  };
+  shots.forEach((img, i) => img.addEventListener('click', () => { show(i); lb.showModal(); }));
+  lb.querySelector('.lb-prev').addEventListener('click', () => show(at - 1));
+  lb.querySelector('.lb-next').addEventListener('click', () => show(at + 1));
+  lb.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') show(at - 1);
+    if (e.key === 'ArrowRight') show(at + 1);
+  });
+  // 画像・キャプション・ボタン以外（暗い背景）を押したら閉じる
+  lb.addEventListener('click', e => { if (e.target === lb || e.target === lb.querySelector('.lb-body')) lb.close(); });
+
+  // 見出しの # で、そのセクションへの URL をコピーする。結果は # 自身と tooltip の差し替えで示し、2 秒で戻す
+  document.querySelectorAll('main section').forEach(sec => {
+    const h2 = sec.querySelector('.sec-head h2');
+    if (!h2) return;
+    const a = document.createElement('a');
+    a.className = 'h-anchor'; a.href = '#' + sec.id; a.textContent = '#';
+    a.dataset.tip = 'リンクをコピー'; a.dataset.tipSide = 'top'; a.setAttribute('aria-label', 'このセクションへのリンクをコピー');
+    let timer;
+    a.addEventListener('click', async e => {
+      e.preventDefault();
+      const url = location.href.split('#')[0] + '#' + sec.id;
+      history.replaceState(null, '', '#' + sec.id);
+      const ok = await navigator.clipboard.writeText(url).then(() => true, () => false);
+      a.dataset.state = ok ? 'copied' : 'error';
+      a.dataset.tip = ok ? 'コピーしました' : 'コピーに失敗しました';
+      a.innerHTML = ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '!';
+      clearTimeout(timer);
+      timer = setTimeout(() => { delete a.dataset.state; a.dataset.tip = 'リンクをコピー'; a.textContent = '#'; }, 2000);
+    });
+    h2.prepend(a);
+  });
+
+  // 現在地: 見出しが画面上部を通過した最後のセクションを .active にする
+  const sections = [...document.querySelectorAll('main section')];
+  let current = null;
+  // 読んでいたセクションを動画ごとに覚えておき、次に開いたとき「前回の続き」を出す。
+  // localStorage はプライベートブラウズ等で使えないことがあるので、そのときは覚えないだけにする
+  const storeKey = 'watchless:' + (document.querySelector('.meta a[href*="youtube.com/watch"]')?.href ?? location.pathname);
+  const store = {
+    get() { try { return localStorage.getItem(storeKey); } catch { return null; } },
+    set(v) { try { localStorage.setItem(storeKey, v); } catch { /* 保存できない環境では何もしない */ } },
+  };
+  const resumeId = store.get();  // 下の update() が上書きする前に読む
+  const update = () => {
+    const passed = sections.filter(s => s.getBoundingClientRect().top < 120);
+    const id = passed.length ? passed[passed.length - 1].id : null;
+    if (id === current) return;
+    current = id;
+    if (id) store.set(id);
+    items.forEach((li, key) => li.classList.toggle('active', key === id));
+    document.querySelectorAll('.pop-item').forEach(a => a.classList.toggle('active', a.dataset.id === id));
+  };
+  addEventListener('scroll', update, { passive: true });
+  update();
+
+  // 拡大表示はスワイプでも送れる（スマホ）
+  let touchX = null;
+  lb.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener('touchend', e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1));
+  });
+
+  // 表は狭い画面で横スクロールさせる
+  document.querySelectorAll('main table, footer table').forEach(t => {
+    const w = document.createElement('div'); w.className = 'table-wrap';
+    // 文章の入った表（セルに 25 字超の文がある）はスマホでカード表示にする。数値の表は表のまま
+    if ([...t.querySelectorAll('td')].some(td => td.textContent.trim().length > 25)) {
+      w.classList.add('stack');
+      const heads = [...t.rows[0].cells].map(c => c.textContent.trim());
+      [...t.rows].slice(1).forEach(r => [...r.cells].forEach((c, i) => { if (heads[i]) c.dataset.label = heads[i]; }));
+    }
+    t.replaceWith(w); w.append(t);
+  });
+
+  // ---- Markdown 化（AI に渡す・人に共有する用）----
+  const inlineMd = node => [...node.childNodes].map(n => {
+    if (n.nodeType === Node.TEXT_NODE) return n.textContent.replace(/\s+/g, ' ');
+    if (n.nodeType !== Node.ELEMENT_NODE || n.classList.contains('h-anchor')) return '';
+    if (n.tagName === 'STRONG' || n.tagName === 'B') return `**${inlineMd(n).trim()}**`;
+    if (n.tagName === 'A' && n.href.startsWith('http')) return `[${inlineMd(n).trim()}](${n.href})`;
+    if (n.tagName === 'BR') return '\n';
+    return inlineMd(n);
+  }).join('');
+  const tableMd = t => [...t.rows].map((r, i) => {
+    const line = '| ' + [...r.cells].map(c => inlineMd(c).trim().replace(/\|/g, '\\|')).join(' | ') + ' |';
+    return i === 0 ? line + '\n|' + ' --- |'.repeat(r.cells.length) : line;
+  }).join('\n');
+  const blockMd = el => {
+    if (el.matches('ul')) return [...el.children].map(li => '- ' + inlineMd(li).trim()).join('\n');
+    if (el.matches('ol')) return [...el.children].map((li, i) => `${i + 1}. ` + inlineMd(li).trim()).join('\n');
+    if (el.matches('table')) return tableMd(el);
+    if (el.matches('.quote')) return '> ' + inlineMd(el).trim();
+    if (el.matches('figure')) {
+      const cap = el.querySelector('figcaption');
+      return cap ? '- 画面: ' + inlineMd(cap).trim() : '';
+    }
+    if (el.matches('p')) return inlineMd(el).trim();
+    if (el.matches('.shots-row')) return [...el.children].map(blockMd).filter(Boolean).join('\n');
+    return [...el.children].map(blockMd).filter(Boolean).join('\n\n');
+  };
+  const pageTitle = document.querySelector('.hero h1').textContent.trim();
+  const videoUrl = document.querySelector('.meta a[href^="http"]').href;
+  const sectionMd = sec => {
+    const h2 = inlineMd(sec.querySelector('.sec-head h2')).trim();
+    const time = sec.querySelector('.time');
+    const body = [...sec.children].filter(c => !c.matches('.sec-head')).map(blockMd).filter(Boolean).join('\n\n');
+    return `## ${h2}\n\n動画の該当箇所: [${time.textContent.replace('▶', '').trim()}](${time.href})\n\n${body}`;
+  };
+  const sectionShareMd = sec => `${sectionMd(sec)}\n\n出典: ${pageTitle}（${videoUrl}）の要約`;
+  const fullMd = () => {
+    const parts = [`# ${pageTitle}`, `元動画: ${videoUrl}`,
+      '## 3行まとめ\n\n' + blockMd(document.querySelector('.tldr ol'))];
+    document.querySelectorAll('.verdict > div').forEach(d => parts.push(`## ${d.querySelector('h3').textContent.trim()}\n\n` + blockMd(d.querySelector('ul'))));
+    document.querySelectorAll('main section').forEach(sec => parts.push(sectionMd(sec)));
+    const fixes = document.querySelector('.fixes table');
+    if (fixes) parts.push('## 字幕から補正した表記\n\n' + tableMd(fixes));
+    parts.push('---\nYouTube の字幕と画面をもとに作成した要約です。');
+    return parts.join('\n\n');
+  };
+
+  // ---- コピー・共有ボタン ----
+  const ICON = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6.5A2.5 2.5 0 0 0 4 13.5v4A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-4a2.5 2.5 0 0 0-2.5-2.5H16"/></svg>',
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>',
+  };
+  // idle と完了の見た目を持ち、押されたら text() を作ってコピーする
+  const copyButton = (btn, idle, text) => {
+    const set = st => { btn.innerHTML = st.icon + (st.label ? `<span>${st.label}</span>` : ''); btn.dataset.tip = st.tip; };
+    set(idle);
+    let timer;
+    btn.addEventListener('click', async () => {
+      const ok = await navigator.clipboard.writeText(text()).then(() => true, () => false);
+      btn.dataset.state = ok ? 'copied' : 'error';
+      set(ok ? { icon: ICON.check, label: idle.label && 'コピー済', tip: 'コピーしました' }
+              : { icon: ICON.copy, label: idle.label && 'コピー失敗', tip: 'コピーに失敗しました' });
+      clearTimeout(timer);
+      timer = setTimeout(() => { delete btn.dataset.state; set(idle); }, 2000);
+    });
+  };
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  document.querySelector('.meta').after(actions);
+  const allBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'act-btn' });
+  allBtn.setAttribute('aria-label', 'まとめ全体を Markdown でコピー');
+  copyButton(allBtn, { icon: ICON.copy, label: '全体をコピー', tip: 'Markdown でコピー（AI に貼り付け可）' }, fullMd);
+  actions.append(allBtn);
+  const resumeSec = resumeId && document.getElementById(resumeId);
+  if (resumeSec && resumeSec !== sections[0] && !location.hash) {
+    const label = items.get(resumeId)?.querySelector('.mm-link')?.textContent ?? '';
+    const resumeBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'act-btn act-resume' });
+    resumeBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>' + `<span>前回の続き：${label}</span>`;
+    resumeBtn.dataset.tip = '前回読んでいたところへ移動';
+    resumeBtn.addEventListener('click', () => resumeSec.scrollIntoView({ block: 'start' }));
+    actions.append(resumeBtn);
+  }
+  if (navigator.share) {
+    const shareBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'act-btn' });
+    shareBtn.innerHTML = ICON.share + '<span>共有</span>';
+    shareBtn.dataset.tip = 'まとめを共有';
+    shareBtn.addEventListener('click', () => navigator.share({ title: pageTitle, text: fullMd() }).catch(() => {}));
+    actions.append(shareBtn);
+  }
+  document.querySelectorAll('main section').forEach(sec => {
+    const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'sec-copy' });
+    btn.setAttribute('aria-label', 'このセクションを Markdown でコピー');
+    copyButton(btn, { icon: ICON.copy, label: '', tip: 'このセクションをコピー' }, () => sectionShareMd(sec));
+    btn.dataset.tipAlign = 'end';
+    // 時刻とコピーを右肩の 1 つの枠にまとめる（時刻は元の HTML から移す）
+    const tools = document.createElement('div');
+    tools.className = 'sec-tools';
+    const time = sec.querySelector('.sec-head .time');
+    if (time) {
+      const [start, end] = time.textContent.split('〜');
+      if (end) time.innerHTML = `<span>${start.trim()}</span><span class="t-end">〜${end.trim()}</span>`;
+      tools.append(time);
+    }
+    tools.append(btn);
+    sec.querySelector('.sec-head').append(tools);
+  });
+
+  // 狭い画面: 右下のボタンで目次へ戻る
+  // 狭い画面: 右下のボタンで目次をポップアップで開く。項目を押すとそのセクションへ移動して閉じる
+  ICON.close = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const pop = Object.assign(document.createElement('div'), { className: 'toc-pop', hidden: true });
+  pop.id = 'toc-pop';
+  pop.setAttribute('role', 'menu');
+  pop.innerHTML = '<div class="pop-title">目次</div>' + [...items].map(([id, li]) => {
+    const start = li.querySelector('.mm-time')?.textContent ?? '';
+    const dur = spans.has(id) ? fmtMin(spans.get(id)) : '';
+    return `<a class="pop-item" role="menuitem" href="#${id}" data-id="${id}"><span class="pop-label">${li.querySelector('.mm-link').textContent}</span><span class="pop-dur">${dur}</span><span class="pop-start">${start}</span></a>`;
+  }).join('');
+  const fab = Object.assign(document.createElement('button'), { type: 'button', className: 'fab-toc', innerHTML: ICON.list });
+  fab.setAttribute('aria-label', '目次を開く');
+  fab.setAttribute('aria-controls', 'toc-pop');
+  fab.setAttribute('aria-expanded', 'false');
+  const setPop = open => {
+    pop.hidden = !open;
+    fab.setAttribute('aria-expanded', String(open));
+    fab.setAttribute('aria-label', open ? '目次を閉じる' : '目次を開く');
+    fab.innerHTML = open ? ICON.close : ICON.list;
+    if (!open) return;
+    pop.querySelectorAll('.pop-item').forEach(a => a.classList.toggle('active', a.dataset.id === current));
+    pop.querySelector('.pop-item.active')?.scrollIntoView({ block: 'nearest' });
+  };
+  fab.addEventListener('click', e => { e.stopPropagation(); setPop(pop.hidden); });
+  pop.addEventListener('click', e => { if (e.target.closest('.pop-item')) setPop(false); });
+  document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target)) setPop(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) setPop(false); });
+  document.body.append(pop, fab);
+</script>
+</body>
+</html>

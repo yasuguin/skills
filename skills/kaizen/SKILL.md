@@ -1,6 +1,6 @@
 ---
 name: kaizen
-description: "会話で起きた指摘・手戻り・繰り返しの修正を、次に起きない形へ変える。検査・skill・常時読む文書・道具のどこを直すかを決めて直す。ユーザーが「これも skill に反映して」「今後はこうして」「毎回ここで詰まる」「振り返って」と言ったとき、`/skill-doctor` の未使用 skill を整理してほしいと言ったとき、会話の流れから明らかに一般化すべき改善が見えたときに使う。"
+description: "会話で起きた指摘・手戻り・繰り返しの修正と、repo でエージェントが繰り返すミスを、次に起きない形へ変える。検査・skill・常時読む文書・道具のどこを直すかを決めて直す。ユーザーが「これも skill に反映して」「今後はこうして」「毎回ここで詰まる」「振り返って」「同じミスを繰り返している」と言ったとき、`/skill-doctor` の未使用 skill を整理してほしいと言ったとき、会話の流れから明らかに一般化すべき改善が見えたときに使う。"
 ---
 
 # kaizen
@@ -11,6 +11,7 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 
 - **その場の指摘**: 指摘された 1 件を手順 2 から進める。ユーザーの手編集を根拠にする場合は、他の作業をする前にその差分だけを単独で commit する。本筋の作業が続いている場合は「本筋と並列に回す」も確認する。
 - **振り返り**（`/kaizen` のみ、「振り返って」、セッションの指定）: 会話全体を手順 1 から進める。指定がなければ今の会話を読む。
+- **repo で繰り返すミス**（「同じミスを繰り返している」、`/kaizen repo`）: 会話の代わりに、その repo の最近の commit・revert・レビューコメント・指示ファイル・回避策を説明するコメントと、会話履歴にあるユーザーの訂正を読む。ミスを種類ごとにまとめ、2 回起きた種類だけを手順 3 へ進め、多いものから 1 種類ずつ 1 commit で直す。
 - **`/skill-doctor` の結果**: 未使用の skill を統合・削除の候補とし、手順 3 から進める。利用 0 回という理由だけでは消さない。手動入力専用のものや他から参照されるものは、先に呼び出し条件を見直す。
 
 ## 手順
@@ -42,7 +43,7 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 
 上から順に当てはめる。
 
-- **機械で止められる**: `correct` の段で止める。文章には書かず、同じ内容の文章も消す。
+- **機械で止められる**: 下の「機械で止める段」で止める。文章には書かず、同じ内容の文章も消す。
 - **呼ばれなかった skill**: その skill の description か、呼び出す条件を直す。
 - **特定の作業の手順や判断基準**: 一番近い skill に入れる。新しい skill は、今ある skill の `references/` で賄えないときだけ作る（`skill-creator`）。
 - **どの作業でも毎回必要な短い方針**: AGENTS.md に入れる。skill に移しすぎて振る舞いが揺れているものも、ここへ戻す。
@@ -53,6 +54,17 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 - **行動を変えていない指示、増えすぎた文章**: 消す。まとめて減らすなら `no-prose` を使う。
 
 同じ内容がほかにもあれば、`principle-single-source-of-truth` で管理先を決める。
+
+#### 機械で止める段
+
+次のエージェントは、開いたファイルしか見ず、近くの例をコピーし、通る最短の道を選ぶと想定する。1 つのファイルだけを見て正しく見える変更が、repo 全体でも正しくなるように修正する。上の段から順に試し、効果のある最初の段で止める。
+
+1. **構造でなくす**: 状態の管理元とやり方を 1 つに統一し、内部を隠して誤った import が失敗するようにする。手動で揃えている一覧は 1 か所にまとめ、コピーされそうな古いやり方や使われていないコードは削除する。
+2. **型で書けなくする**: それでも誤りがコンパイルを通ってしまう場合は、代わりに使うべきファイル・型・関数をエラーメッセージに示した lint または CI の検査を追加する。その書き方がすでに広く使われているなら、増えたときだけ失敗させる。
+3. **振る舞いをテストする**: 振る舞いが壊れても通ってしまうテストや、内部を変えただけで失敗するテストは、修正するか削除する。
+4. **判断が要るものだけ文章にする**: 文章は読まれなくてもエラーにならないため、最後の手段にする。
+
+追加した検査は、過去の実際のミスに適用し、失敗することを確認する。手元と CI で同じコマンドを実行し、時間のかかる検査は commit の hook に設定しない。例外を設ける場合は、該当する行に理由・期限・承認者を記載する。止められるようになったルールは、文章から削除する。
 
 ### 4. 決めてもらう
 
@@ -83,9 +95,9 @@ description: "会話で起きた指摘・手戻り・繰り返しの修正を、
 
 - `writing-for-agents`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill writing-for-agents`
 - `skill-creator`（[anthropics/skills](https://github.com/anthropics/skills)）: `npx skills@latest add anthropics/skills --skill skill-creator`
-- `correct`・`no-prose`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill correct --skill no-prose`
+- `no-prose`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill no-prose`
 - `cli-creator`・`code-as-spec`・`principle-ask-only-decisions`・`principle-single-source-of-truth`（この repo）: `npx skills@latest add yasuguin/skills --skill cli-creator --skill code-as-spec --skill principle-ask-only-decisions --skill principle-single-source-of-truth`
 
 ## 出典
 
-[mattpocock/skills](https://github.com/mattpocock/skills) の `retro` と、[pstack](https://github.com/cursor/plugins/tree/main/pstack) の `reflect`（どちらも MIT）の観点を、自作の `skill-kaizen` にまとめた。
+[mattpocock/skills](https://github.com/mattpocock/skills) の `retro` と、[pstack](https://github.com/cursor/plugins/tree/main/pstack) の reflect・correct（どれも MIT）の観点を 1 つにまとめた。2026-12-09 に、取り込んでいた correct を吸収した。

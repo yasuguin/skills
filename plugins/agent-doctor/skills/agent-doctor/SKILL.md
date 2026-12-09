@@ -16,7 +16,7 @@ AI エージェントの開発環境を診断する。症状ではなく、そ�
 依頼の言葉から面を選ぶ。手がかりが無ければルールの最適化から始める。速度やコストの診断で
 見つかった原因も、多くはルールの置き場所の問題に行き着く。
 
-- **ルールの最適化**: 文章の決まりを機械へ移す・減らす棚卸しは `no-prose`、繰り返すミスを起こせなくするのは `correct` を入口にする。
+- **ルールの最適化**: 文章の決まりを機械へ移す・減らす棚卸しは `no-prose`、繰り返すミスを起こせなくするのは `kaizen` を入口にする。
   ここでは、hook・permissions・Codex rules のどれに置くかと、書いてあることと実際の強制とのずれを扱う。`references/rule-placement.md`。
 - **速度の診断**: 開発が遅い、どこで時間を使っているか知りたい。手順は `references/speed.md`。
 - **コストの診断**: API の定価に換算したい、料金を押し上げている原因を知りたい。手順は `references/cost.md`。
@@ -52,4 +52,5 @@ AI エージェントの開発環境を診断する。症状ではなく、そ�
 
 - `grilling`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill grilling`
 - `writing-for-agents`（[mattpocock/skills](https://github.com/mattpocock/skills)、MIT）: `npx skills@latest add mattpocock/skills --skill writing-for-agents`
-- `no-prose`・`correct`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill no-prose --skill correct`
+- `no-prose`（[cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) の pstack、MIT）: `npx skills@latest add cursor/plugins --skill no-prose`
+- `kaizen`（この repo）: `npx skills@latest add yasuguin/skills --skill kaizen`

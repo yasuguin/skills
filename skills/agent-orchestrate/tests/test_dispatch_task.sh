@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # dispatch_task.sh が、tmux の worker へ task を投函し、処理が始まったのを確かめるまでを完了にすることを確かめる(tmux の中で回す)。
-# 偽の TUI で 4 つの場合を作る: そのまま始まる / 最初の Enter だけ落ちる / 起動直後に本文が丸ごと飲まれる / いつまでも始まらない。
 set -euo pipefail
 
 source_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -25,6 +24,10 @@ mode="$1" received="$2"
 echo "Initializing..."
 if IFS= read -r -t 3 early; then printf '%s\n' "$early" >>"$received.early"; fi
 clear
+if [[ "$mode" == hooks-trust ]]; then
+  printf '  6 hooks are new or changed.\n  Hooks can run outside the sandbox after you trust them.\n› 1. Review hooks\n  2. Trust all and continue\n'
+  IFS= read -r line; printf '%s\n' "$line" >>"$received"; sleep 60; exit 0
+fi
 printf '› '
 case "$mode" in
   swallow)   # 起動直後の再描画で本文が丸ごと落ちる。入力欄は空に戻る
@@ -59,4 +62,8 @@ if bash "$dispatch" "$pane" "$msg" >"$test_dir/stuck.log" 2>&1; then
 fi
 grep -q '投函を確かめられない' "$test_dir/stuck.log" || { echo "fail: 失敗の理由が出ていない"; cat "$test_dir/stuck.log"; exit 1; }
 [[ "$(grep -cxF "$msg" "$test_dir/stuck.received" || true)" == 1 ]] || { echo "fail: stuck で本文を二重に送った"; exit 1; }
+pane=$(start_fake hooks-trust)
+code=0; bash "$dispatch" "$pane" "$msg" >"$test_dir/hooks-trust.log" 2>&1 || code=$?
+[[ "$code" == 3 ]] || { echo "fail: hooks の信頼ダイアログで exit $code(3 のはず)"; cat "$test_dir/hooks-trust.log"; exit 1; }
+[[ ! -s "$test_dir/hooks-trust.received" ]] || { echo "fail: 信頼ダイアログに本文を送った"; exit 1; }
 echo ok

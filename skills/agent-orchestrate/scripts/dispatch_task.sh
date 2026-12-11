@@ -8,7 +8,7 @@
 #   2. 送ったあと、実行中の表示が出るまで待つ。
 #   3. 出なければ 1 回だけ立て直す。画面に本文が残っていれば Enter だけ、消えていれば本文を送り直す。
 #      本文が入力欄に残っているのに本文を送り直すと、同じ task を二重に投函するため。
-# 終了コード: 0 投函を確かめた / 1 確かめられない(「worker に任せた」と言わない) / 2 使い方 / 3 信頼の確認ダイアログ(人が答える)
+# 終了コード: 0 投函を確かめた / 1 確かめられない(「worker に任せた」と言わない) / 2 使い方 / 3 信頼の確認ダイアログ(references/dispatch.md のとおり答えてから投函し直す)
 set -euo pipefail
 [[ $# -eq 2 ]] || { echo "usage: dispatch_task.sh <worker-pane> <1 行のメッセージ>" >&2; exit 2; }
 pane="$1" msg="$2"
@@ -25,7 +25,7 @@ running_timeout="${AGENT_ORCHESTRATE_RUNNING_TIMEOUT:-20}"
 loading_re='loading|Initializing|MCP startup'
 prompt_re="${AGENT_ORCHESTRATE_PROMPT_RE:-›|Ctx:|Ask anything|\\(auto\\)}"   # agent ごとの入力欄
 running_re="${AGENT_ORCHESTRATE_RUNNING_RE:-Working|esc to interrupt|esc to cancel}"
-trust_re='[Tt]rust (this|the) (folder|directory)|Do you trust'
+trust_re='[Tt]rust (this|the) (folder|directory)|Do you trust|[Hh]ooks can run outside the sandbox|Trust all and continue'
 prefix="$(printf '%s' "${msg:0:20}" | tr -d '[:space:]')"
 
 snap() { tmux capture-pane -p -t "$pane"; }

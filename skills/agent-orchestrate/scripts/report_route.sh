@@ -42,7 +42,7 @@ start_courier() {
   # orchestrator のツール呼び出しが終わると、その shell が nohup + disown した
   # 子プロセスまで終了させることがあり、worker 完了前に courier が消えていた。
   if [[ -n "${TMUX:-}" ]]; then
-    sender_dir="${AGENTS_PLAY_CATCH_SENDER_DIR:-$script_dir}"
+    sender_dir="${AGENTS_PLAY_CATCH_SENDER_DIR:-}"
     retry_interval="${AGENTS_PLAY_CATCH_RETRY_INTERVAL_SECONDS:-20}"
     printf -v courier_command 'PATH=%q HOME=%q AGENTS_PLAY_CATCH_SENDER_DIR=%q AGENTS_PLAY_CATCH_RETRY_INTERVAL_SECONDS=%q bash %q %q </dev/null >>%q 2>&1' \
       "$PATH" "$HOME" "$sender_dir" "$retry_interval" "$script_dir/deliver_report.sh" "$route_file" "$route_file.courier.log"

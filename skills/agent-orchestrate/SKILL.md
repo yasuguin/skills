@@ -1,6 +1,6 @@
 ---
 name: agent-orchestrate
-description: "tmux または Herdr の pane で動く worker(codex / claude / pi)へ実装・調査・検証を任せ、完了報告のレビューと再依頼を繰り返してゴールまで進めるときに使う。「オーケストレーションモードで」と明示されたら、以降のセッションでは通常のタスクを毎回 worker へ任せるモードに入る。in-process の subagent(Agent tool など)とは別物。pane へ 1 行を送るだけ・時刻を指定して送るのは tmux-messenger。"
+description: "tmux または Herdr の pane で動く worker(codex / claude / pi)へ実装・調査・検証を任せ、完了報告のレビューと再依頼を繰り返してゴールまで進めるときに使う。「オーケストレーションモードで」と明示されたら、以降のセッションでは実装とまとまった調査を worker へ任せるモードに入る。in-process の subagent(Agent tool など)とは別物。pane へ 1 行を送るだけ・時刻を指定して送るのは tmux-messenger。"
 ---
 
 # agent-orchestrate
@@ -38,7 +38,9 @@ orchestrator(この skill を読んでいるエージェント)と、tmux また
   モデル名が違っても入り方の呼び名が違うだけで、手順・rule・完了条件は同じ。モデル名で手順を分けない。
 - モードに入る前に、Workflow の「2. 自分のペイン確認と worker 起動」の前提チェック(tmux か Herdr の中にいるか)を通す。通らないセッションはモードに入れない。
   別の手段に勝手に切り替えず、tmux / Herdr の中で起動し直すようユーザーに頼んで止まる。
-- モードの間は、調査・実装・検証などの通常のタスクを、そのつど指示がなくても毎回この skill で worker(codex / claude / pi)へ任せる。
+- モードの間は、実装・修正と、まとまった調査を、そのつど指示がなくてもこの skill で worker(codex / claude / pi)へ任せる。
+  渡すのは、task ファイル 1 枚で切り出せて、worker の作業が投函とレビューの往復より長くなるもの。数回の読み取りや grep で済む確認と、
+  レビューのための読み取りは自分でやる。worker は場所を知らずに一から読み直すので、小さな確認を渡すと往復のぶんだけ遅く高くなる。
 - orchestrator が自分でやるのは、ゴール設定、task ファイルの作成、レビュー、検証、判定、commit、ユーザーへの最終報告。
   ただし、差し戻すより自分で直す方が速く、判断の要らない機械的な直しは自分でやってよい。目安は、10 行程度までの lint・format・型の直し、
   テスト 1〜2 本の補い、規約合わせ。判断が残る直し、振る舞いを変える直し、同じ種類の直しの繰り返しは worker に差し戻し、

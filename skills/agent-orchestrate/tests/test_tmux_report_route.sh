@@ -4,8 +4,8 @@ set -euo pipefail
 
 source_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 test_dir=$(mktemp -d /tmp/agent-orchestrate-tmux-e2e.XXXXXX)
-runtime_dir="$test_dir/agent-orchestrate"
-sender_dir="$test_dir/sender"
+runtime_dir="$test_dir/skills/agent-orchestrate/scripts"
+sender_dir="$test_dir/skills/tmux-messenger/scripts"
 origin=""
 worker=""
 # tmux の window は、画面に出ないテスト専用の session に開く。使っている人の session に window を足さない。
@@ -43,7 +43,7 @@ tmux send-keys -t "$origin" Enter
 sleep 1
 
 printf '%s\n' '# tmux E2E report' > "$report_file"
-AGENTS_PLAY_CATCH_SENDER_DIR="$sender_dir" TMUX_PANE="$origin" bash "$runtime_dir/report_route.sh" "$route_file" tmux-e2e "$report_file" verifier "$worker"
+env -u AGENTS_PLAY_CATCH_SENDER_DIR TMUX_PANE="$origin" bash "$runtime_dir/report_route.sh" "$route_file" tmux-e2e "$report_file" verifier "$worker"
 bash "$runtime_dir/mark_report_done.sh" "$report_file" 完了 'tmux courier end-to-end test'
 sleep 5
 

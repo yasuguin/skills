@@ -1,6 +1,6 @@
 {
   "name": "yasuguin-skills",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Agent skills and Claude Code plugins for building software with AI agents",
   "repository": {

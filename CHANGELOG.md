@@ -1,5 +1,15 @@
 # yasuguin-skills
 
+## 2.1.0
+
+### Minor Changes
+
+- [#50](https://github.com/yasuguin/skills/pull/50) [`296d1c9`](https://github.com/yasuguin/skills/commit/296d1c91f3ff6936d3d6ad61ee39bf45d487c9b0) Thanks [@yasuguin](https://github.com/yasuguin)! - test-human-walkthrough: run every step in the main conversation instead of handing steps 2–5 to a read-only subagent
+
+### Patch Changes
+
+- [#52](https://github.com/yasuguin/skills/pull/52) [`8de0323`](https://github.com/yasuguin/skills/commit/8de03238dd6083bcd6b74a57c56cd66bf2127518) Thanks [@yasuguin](https://github.com/yasuguin)! - ask-me: point to principle-ask-only-decisions for what to ask instead of restating it
+
 ## 2.0.0
 
 ### Major Changes
